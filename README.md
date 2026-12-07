@@ -1,2 +1,10 @@
 # Space Trader
 
+Ovdje upisati ko radi koji task i status (izabrao/radim/zavrsen) (u pravilu u zbiru 5-6)
+
+
+Vedad Kozica
+Din Softic
+Imran Seta
+Haris Torlak
+...
