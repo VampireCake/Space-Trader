@@ -129,6 +129,10 @@ namespace space
         Vec2 _origin;
         Vec2 _camera;
 
+		Vec2 _playerPosition;
+		double _shieldMaxium = 1.0;
+        void corners(Vec2 center, double half, std::uint32_t color);
+
 
         // Modalni panel privremeno blokira dugmad osnovnog interfejsa
         bool _buttonsEnabled = true;

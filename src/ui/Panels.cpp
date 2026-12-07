@@ -18,6 +18,7 @@ namespace space
     {
         double right = _viewportWidth;
         double bottom = _view._height - FooterHeight;
+        double FuelLeft = world.fuel() / config::MaximumFuel;
         rectangle(0, 0, _view._width, HeaderHeight, colors::DarkPanel);
         rectangle(0, HeaderHeight - 1, _view._width, 1, colors::Orbit);
         text(24, 14, "SPACE TRADER", colors::White, 15);
@@ -56,6 +57,13 @@ namespace space
         {
             text(_viewportWidth - 210, 93, "PAUSED", colors::Green, 13);
         }
+        if(FuelLeft < 0.10)
+        {
+            text(_viewportWidth - 210, 113, "CRITICAL FUEL", colors::Red, 13);
+		}else if(FuelLeft < 0.20)
+        {
+            text(_viewportWidth - 210, 113, "LOW FUEL", colors::Gold, 13);
+		}
         button(_viewportWidth - 94, 87, 31, "+", ZoomIn);
         button(_viewportWidth - 55, 87, 31, "-", ZoomOut);
 
@@ -81,6 +89,7 @@ namespace space
         text(x, 231, "SPEED " + integer(world.player()._velocity.length()) + "  /  REP " + std::to_string(world.reputation()), colors::Muted, 11);
         line({ x, 257 }, { x + 256, 257 }, colors::Orbit);
         text(x, 274, "PORTS", colors::Muted, 11);
+        gauge(x,190, 119, "FUEL " + integer(100.0 * world.fuel() / config::MaximumFuel) + "%", world.fuel() / config::MaximumFuel, colors::Gold);
 
         // Svaka luka dobija vlastito dugme u kojem pise koliko je daleko
         for (int port = 0; port < PortCount; ++port)
