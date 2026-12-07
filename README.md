@@ -9,4 +9,5 @@ Din Softic
 Imran Seta
 Haris Torlak radim 30
 Ahmed Bijelonja\
+Muki meister radim 20 i 5
 ...
