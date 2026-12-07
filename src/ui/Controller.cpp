@@ -1,0 +1,419 @@
+#include "Controller.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cctype>
+#include <utility>
+
+namespace space
+{
+    // Kontroler povezuje simulaciju stanje prikaza i ulazne dogadjaje
+    Controller::Controller(std::string savePath) : _savePath(std::move(savePath))
+    {
+        _view._camera = _world.player()._position;
+        _view._map = true;
+    }
+
+    // Provjeravamo da li su rucne komande leta trenutno dozvoljene
+    bool Controller::flightBlocked() const
+    {
+        return _view._paused || _view._help || _view._confirmation != 0 || _view._market;
+    }
+
+    // Azuriranje se poziva iz svakog ciklusa iscrtavanja
+    void Controller::tick(double elapsed)
+    {
+        if (!std::isfinite(elapsed) || elapsed < 0.0)
+        {
+            return;
+        }
+
+        // Akumuliramo vrijeme i simuliramo jednake korake bez obzira na brzinu crtanja
+        // Ogranicenje vremena sprjecava veliki skok nakon zastoja programa
+        if (!_view._paused && !_view._help && _view._confirmation == 0)
+        {
+            _accumulator += std::min(elapsed, 0.15);
+            constexpr double fixedStep = config::FixedStep;
+            while (_accumulator >= fixedStep)
+            {
+                // Market prozor ne zaustavlja svijet ali blokira rucne komande leta
+                _world.step(fixedStep, _view._market ? Input{} : _input);
+                _accumulator -= fixedStep;
+            }
+        }
+        else
+        {
+            _accumulator = 0.0;
+        }
+
+        // Kamera postepeno prati igraca umjesto trenutnog skoka na novu poziciju
+        _view._camera += (_world.player()._position - _view._camera) * (1.0 - std::exp(-std::min(elapsed, 0.15) * 8.0));
+    }
+
+    // Logicke dimenzije nikad nisu manje od prostora potrebnog za interfejs
+    void Controller::resize(double width, double height)
+    {
+        _view._width = std::max(MinCanvasWidth, width);
+        _view._height = std::max(MinCanvasHeight, height);
+    }
+
+    void Controller::clearInput()
+    {
+        _input = {};
+        _held.fill(false);
+    }
+
+    // Gubitak fokusa zaustavlja igru i sprjecava zaglavljivanje komandi
+    void Controller::loseFocus()
+    {
+        clearInput();
+        _view._paused = true;
+        _accumulator = 0.0;
+    }
+
+    // Obrada kontinuiranih komandi leta i jednokratnih akcija tastature
+    void Controller::key(char character, bool pressed)
+    {
+        unsigned char code = static_cast<unsigned char>(std::tolower(static_cast<unsigned char>(character)));
+        bool repeated = _held[code];
+        _held[code] = pressed;
+
+        // Ista pravila mapiranja koristimo za pritisak i pustanje tipke
+        if (!pressed || !flightBlocked())
+        {
+            switch (code)
+            {
+            case 'w':
+                _input._thrust = pressed;
+                return;
+            case 's':
+                _input._brake = pressed;
+                return;
+            case 'a':
+                _input._left = pressed;
+                return;
+            case 'd':
+                _input._right = pressed;
+                return;
+            case 'x':
+                _input._boost = pressed;
+                return;
+            case ' ':
+            case 'j':
+                // Pucanje traje dok je pritisnuta barem jedna od dvije tipke
+                _input._fire = pressed || _held[static_cast<unsigned char>(' ')] || _held[static_cast<unsigned char>('j')];
+                return;
+            }
+        }
+
+        if (!pressed)
+        {
+            return;
+        }
+
+        if (code == 27 && !repeated)
+        {
+            action(ClosePanel);
+            return;
+        }
+
+        // Jednokratne akcije izvrsavamo samo pri prvom pritisku tipke
+        if (repeated || _view._confirmation != 0)
+        {
+            return;
+        }
+
+        if ((_view._help || _view._market) && code != 'b' && code != '?' && code != 'p')
+        {
+            return;
+        }
+
+        switch (code)
+        {
+        case 'm':
+            action(Map);
+            break;
+        case 'b':
+            action(MarketPanel);
+            break;
+        case 'p':
+            action(Pause);
+            break;
+        case 'e':
+            action(Dock);
+            break;
+        case 'f':
+            action(Approach);
+            break;
+        case 'h':
+            action(Hail);
+            break;
+        case 'g':
+            action(SalvageAction);
+            break;
+        case 'k':
+            action(Save);
+            break;
+        case 'l':
+            action(Load);
+            break;
+        case 'r':
+            action(Tow);
+            break;
+        case '+':
+        case '=':
+            action(ZoomIn);
+            break;
+        case '-':
+            action(ZoomOut);
+            break;
+        case '?':
+            action(Help);
+            break;
+        }
+    }
+
+    // Polozaj misa koristimo za vizuelnu povratnu informaciju na dugmadima
+    void Controller::pointer(Vec2 position)
+    {
+        _view._mouse = position;
+    }
+
+    // Obrada klika prvo provjerava dugmad pa tek onda objekte svijeta
+    void Controller::click(Vec2 position, bool secondary)
+    {
+        _view._mouse = position;
+        // Ponovo sastavljamo scenu da pravougaonici dugmadi odgovaraju trenutnom stanju
+        _scene.compose(_world, _view);
+        if (!secondary)
+        {
+            // Nakon akcije odmah izlazimo jer novo iscrtavanje moze promijeniti listu dugmadi
+            for (const auto& button : _scene.buttons())
+            {
+                if (button.contains(position))
+                {
+                    int selectedAction = button._action;
+                    action(selectedAction);
+                    return;
+                }
+            }
+        }
+
+        // Otvoreni paneli i podrucja izvan prostora leta ne primaju komande svijeta
+        if (_view._help || _view._market || _view._confirmation != 0 || !_scene.inViewport(position))
+        {
+            return;
+        }
+
+        if (secondary)
+        {
+            if (!_view._paused)
+            {
+                // Pozicija misa je na ekranu pa je prvo pretvaramo u koordinate svijeta
+                _world.setCourse(_scene.screenToWorld(position));
+            }
+
+            return;
+        }
+
+        // Trazenje najblizeg tijela
+        double closest = 22.0;
+        int selected = -1;
+        for (std::size_t i = 0; i < _world.bodies().size(); ++i)
+        {
+            const auto& body = _world.bodies()[i];
+            double range = distance(position, _scene.worldToScreen(body._position));
+            double radius = std::max(15.0, body._radius * _scene.scale());
+            if (range < radius + 7.0 && range - radius < closest)
+            {
+                selected = static_cast<int>(i);
+                closest = range - radius;
+            }
+        }
+
+        if (selected >= 0)
+        {
+            _view._selectedBody = selected;
+            _view._selectedShip = -1;
+            return;
+        }
+
+        // Ako nije izabrano tijelo trazimo najblizi aktivni brod
+        closest = 17.0;
+        for (const auto& ship : _world.ships())
+        {
+            double range = distance(position, _scene.worldToScreen(ship._position));
+            if (ship._hull > 0.0 && range < closest)
+            {
+                _view._selectedShip = ship._id;
+                _view._selectedBody = -1;
+                closest = range;
+            }
+        }
+    }
+
+    // Zajednicke akcije za dugmad i precice tastature
+    void Controller::action(int selectedAction)
+    {
+        // Brisemo komande leta ali pamtimo pritisnute tipke da ponavljanje ne aktivira akciju vise puta
+        _input = {};
+
+        if (selectedAction >= PortBase && selectedAction < PortBase + PortCount)
+        {
+            _view._selectedBody = _world.bodyForPort(selectedAction - PortBase);
+            _view._selectedShip = -1;
+            return;
+        }
+
+        if (selectedAction >= BuyBase && selectedAction < BuyBase + GoodsCount)
+        {
+            _world.trade(selectedAction - BuyBase, _view._tradeQuantity, true);
+            return;
+        }
+
+        if (selectedAction >= SellBase && selectedAction < SellBase + GoodsCount)
+        {
+            _world.trade(selectedAction - SellBase, _view._tradeQuantity, false);
+            return;
+        }
+
+        if (selectedAction >= UpgradeBase && selectedAction < UpgradeBase + 4)
+        {
+            _world.upgrade(selectedAction - UpgradeBase);
+            return;
+        }
+
+        switch (selectedAction)
+        {
+        case QuantityOne:
+            _view._tradeQuantity = 1;
+            break;
+        case QuantityFive:
+            _view._tradeQuantity = 5;
+            break;
+        case QuantityTen:
+            _view._tradeQuantity = 10;
+            break;
+        case Map:
+            _view._map = !_view._map;
+            break;
+        case Pause:
+            _view._paused = !_view._paused;
+            break;
+        case Dock:
+            _world.dockOrLaunch();
+            _view._market = _world.dockedPort() >= 0;
+            if (_world.dockedPort() < 0)
+            {
+                _view._map = false;
+                _view._camera = _world.player()._position;
+            }
+
+            break;
+        case MarketPanel:
+            _view._market = !_view._market;
+            break;
+        case Approach:
+            if (_view._selectedBody >= 0)
+            {
+                _world.setCourse(_world.bodies()[_view._selectedBody]._position, _view._selectedBody);
+            }
+
+            break;
+        case Hail:
+            _world.hail();
+            _view._market = _world.tradingPartner() >= 0;
+            break;
+        case SalvageAction:
+            _world.collectSalvage();
+            break;
+        case Save:
+            _world.save(_savePath);
+            break;
+        case Load:
+            if (_world.load(_savePath))
+            {
+                _view._camera = _world.player()._position;
+                _view._market = false;
+                _view._selectedShip = -1;
+                _view._selectedBody = _world.bodyForPort(_world.nearestPort());
+            }
+
+            break;
+        case Help:
+            _view._help = !_view._help;
+            break;
+        case ZoomIn:
+            _view._map = false;
+            _view._zoom = std::min(1.8, _view._zoom * 1.25);
+            break;
+        case ZoomOut:
+            _view._map = false;
+            _view._zoom = std::max(0.12, _view._zoom / 1.25);
+            break;
+        case ClosePanel:
+            _view._market = false;
+            _view._help = false;
+            _view._confirmation = 0;
+            break;
+        case Repair:
+            _world.service(true);
+            break;
+        case Refuel:
+            _world.service(false);
+            break;
+        case ContractAction:
+            _world.acceptContract();
+            break;
+        case Tow:
+        case NewGame:
+            _view._confirmation = selectedAction;
+            break;
+        case ConfirmTow:
+            _view._confirmation = 0;
+            _world.emergencyTow();
+            _view._camera = _world.player()._position;
+            break;
+        case ConfirmNew:
+        {
+            // Nova igra ponistava stanje ali zadrzava trenutne dimenzije prozora
+            double width = _view._width;
+            double height = _view._height;
+            _world.reset();
+            _view = {};
+            _view._width = width;
+            _view._height = height;
+            _view._map = true;
+            _view._camera = _world.player()._position;
+            _accumulator = 0.0;
+            clearInput();
+            break;
+        }
+        case Cancel:
+            _view._confirmation = 0;
+            break;
+        }
+    }
+
+    // Prikaz dobija listu naredbi iz trenutnog stanja igre
+    const std::vector<DrawCommand>& Controller::draw()
+    {
+        return _scene.compose(_world, _view);
+    }
+
+    const World& Controller::world() const
+    {
+        return _world;
+    }
+
+    const ViewState& Controller::view() const
+    {
+        return _view;
+    }
+
+    void Controller::preview(bool map, bool market)
+    {
+        _view._map = map;
+        _view._market = market;
+    }
+}

@@ -1,0 +1,151 @@
+#pragma once
+
+#include "core/World.h"
+
+#include <string>
+#include <vector>
+
+namespace space
+{
+    // Dimenzije raznih dijelova interfejsa
+    constexpr double MinCanvasWidth = 1100.0;
+    constexpr double MinCanvasHeight = 780.0;
+    constexpr double HeaderHeight = 74.0;
+    constexpr double FlightTop = 134.0;
+    constexpr double FooterHeight = 94.0;
+    constexpr double SidebarWidth = 300.0;
+    constexpr double ButtonHeight = 30.0;
+    constexpr double ButtonGap = 8.0;
+
+    enum class Primitive
+    {
+        Rectangle,
+        Circle,
+        Line,
+        Polygon,
+        Text
+    };
+
+    // Jedna naredba opisuje oblik ili tekst bez zavisnosti od natID biblioteke
+    // Polja koja nisu potrebna za datu vrstu naredbe ostaju na pocetnim vrijednostima
+    struct DrawCommand
+    {
+        Primitive _kind = Primitive::Rectangle;
+        Vec2 _position;
+        Vec2 _extent;
+        double _radius = 0.0;
+        double _width = 1.0;
+        std::uint32_t _color = colors::White;
+        bool _filled = true;
+        std::vector<Vec2> _points;
+        std::string _text;
+        int _fontSize = 13;
+    };
+
+    // Zona klika povezuje pravougaonik na ekranu sa identifikatorom akcije
+    struct HitBox
+    {
+        Vec2 _position;
+        Vec2 _size;
+        int _action = 0;
+
+        bool contains(Vec2 point) const;
+    };
+
+    // Identifikatori povezuju nacrtana dugmad sa akcijama kontrolera
+    enum Action
+    {
+        Map = 1,
+        Pause,
+        Dock,
+        MarketPanel,
+        Approach,
+        Hail,
+        SalvageAction,
+        Save,
+        Load,
+        Help,
+        ZoomIn,
+        ZoomOut,
+        ClosePanel,
+        Repair,
+        Refuel,
+        ContractAction,
+        Tow,
+        ConfirmTow,
+        NewGame,
+        ConfirmNew,
+        Cancel,
+        QuantityOne,
+        QuantityFive,
+        QuantityTen,
+        BuyBase = 100,
+        SellBase = 110,
+        UpgradeBase = 120,
+        PortBase = 200
+    };
+
+    // Stanje interfejsa je odvojeno od podataka simulacije
+    struct ViewState
+    {
+        bool _map = false;
+        bool _paused = false;
+        bool _market = false;
+        bool _help = false;
+        int _confirmation = 0;
+        int _tradeQuantity = 5;
+        int _selectedBody = 3;
+        int _selectedShip = -1;
+        double _zoom = 0.85;
+        Vec2 _camera;
+        double _width = 1360.0;
+        double _height = 860.0;
+        Vec2 _mouse;
+    };
+
+
+    class Scene
+    {
+    public:
+        const std::vector<DrawCommand>& compose(const World& world, const ViewState& state);
+        const std::vector<HitBox>& buttons() const;
+        Vec2 worldToScreen(Vec2 point) const;
+        Vec2 screenToWorld(Vec2 point) const;
+        bool inViewport(Vec2 point) const;
+        double scale() const;
+
+    private:
+
+        // Lista naredbi odredjuje redoslijed crtanja a lista zona sluzi obradi misa
+        std::vector<DrawCommand> _commands;
+        std::vector<HitBox> _buttons;
+
+        ViewState _view;
+
+        double _scale = 1.0;
+        double _viewportWidth = 1000.0;
+
+        // Origin je centar ekrana a camera je tacka svijeta koja se u njemu prikazuje
+        Vec2 _origin;
+        Vec2 _camera;
+
+
+        // Modalni panel privremeno blokira dugmad osnovnog interfejsa
+        bool _buttonsEnabled = true;
+
+        void rectangle(double x, double y, double width, double height, std::uint32_t color);
+        void circle(Vec2 center, double radius, std::uint32_t color, bool filled = true, double width = 1.0);
+        void line(Vec2 first, Vec2 second, std::uint32_t color, double width = 1.0);
+        void polygon(const std::vector<Vec2>& points, std::uint32_t color);
+        void text(double x, double y, const std::string& value, std::uint32_t color = colors::Text, int size = 13);
+        void button(double x, double y, double width, const std::string& label, int action, bool active = false, bool enabled = true);
+        void gauge(double x, double y, double width, const std::string& label, double fraction, std::uint32_t color);
+        void drawSpace(const World& world);
+        void drawBody(const Body& body, int index);
+        void drawShip(const Ship& ship, bool player, double time);
+        void drawHud(const World& world);
+        void drawMarket(const World& world);
+        void drawHelp();
+        void drawConfirmation();
+    };
+}
