@@ -5,7 +5,7 @@ Za svaki zadatak napraviti svoj branch, napisati kod i testirati. Na kraju posla
 
 
 Vedad Kozica
-Din Softic
+Din Softic - Task: 22, Status: radim; Task: 12 Status: radim;
 Imran Seta
 Haris Torlak radim 30
 Ahmed Bijelonja\
