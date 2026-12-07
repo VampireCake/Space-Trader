@@ -158,6 +158,7 @@ public:
 
     const Ship& player() const;
     const std::vector<Body>& bodies() const;
+    const std::vector<Body>& megaBodies() const;
     const std::vector<Ship>& ships() const;
     const std::vector<Shot>& shots() const;
     const std::vector<Particle>& particles() const;
@@ -195,6 +196,7 @@ public:
 private:
     Ship _player;
     std::vector<Body> _bodies;
+	std::vector<Body> _megaBodies;
     std::vector<Ship> _ships;
     std::vector<Shot> _shots;
     std::vector<Particle> _particles;
@@ -222,6 +224,8 @@ private:
 
     std::uint32_t random();
     double randomUnit();
+    std::vector<std::string> fileHelper(std::string fileName);
+	void createMegaSystem();
     void createSystem();
     void updateOrbits();
     void createTraffic();

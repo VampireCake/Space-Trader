@@ -4,6 +4,9 @@
 #include <algorithm>
 #include <cmath>
 #include <numeric>
+#include <vector>
+#include <fstream>
+#include <string>
 
 namespace space
 {
@@ -126,6 +129,105 @@ void World::reset(std::uint32_t seed)
 
     message("Welcome aboard Captain. E launches from Earth Station.");
     message("Buy cargo or take a delivery. Earn " + std::to_string(config::VictoryCredits) + " credits to become a Free Captain.");
+}
+
+//pomocna funkcija za pretvaranje tekstualnog fajla u vektor stringova
+
+std::vector<std::string> World::fileHelper(std::string fileName)
+{
+    std::ifstream file(fileName);
+    std::vector<std::string> result;
+
+    if (file)
+    {
+        for (int i = 0; i < 415; i++)
+        {
+            std::string name;
+            if (std::getline(file, name))
+            {
+                result.push_back(name);
+            }
+        }
+    }
+
+    file.close();
+    return result;
+}
+
+//zamjenska funkcija za createSystem() koja ce generisati dosta vece sisteme i vjv ce vracati neku vrijednost da bi se 
+//moglo proceduralno generisati vise sistema
+
+void World::createMegaSystem()
+{
+
+    //napravio sam (Claude i gemini su napravili) 4 tekstualna fajla sa puno imena zvijezda, planeta, prirodnih satelita 
+    //i sazvijezdja (koja vjv necemo koristit) 
+
+    //pretvaram fajlove u vektore stringove jer se necu patiti sa radom sa fajlovima i ovo je brze za runtime kreiranje sistema
+
+    std::vector<std::string> starNames = fileHelper("./../../res/official_star_names.txt");
+    std::vector<std::string> satelliteNames = fileHelper("./../../res/natural_planet_satellites.txt");
+    std::vector<std::string> consNames = fileHelper("./../../res/constellationNames.txt");
+    std::vector<std::string> planetNames = fileHelper("./../../res/official_planet_names.txt");
+
+
+    //-------------------------------------------------------
+    //ovo je isto kao i u staroj funkciji
+    _megaBodies.clear();
+
+    auto add = [this](const char* name, int parent, double orbit, double radius, double phase, double period, std::uint32_t color, int port = -1)
+    {
+        Body body;
+        body._name = name;
+        body._parent = parent;
+        body._orbit = orbit;
+        body._radius = radius;
+        body._phase = phase;
+        body._period = period;
+        body._color = color;
+        body._port = port;
+        _megaBodies.push_back(body);
+    };
+
+    //-------------------------------------------------------
+
+    int brojPlaneta = static_cast<int>(5.0 + randomUnit() * 10.0);
+
+    //napravi zvijezdu pretpostaljvam da je parent -1 zvijezda, kasnije bi se to moglo prosiriti sa -2 za galaksije itd...
+    std::string currentStar = starNames[static_cast<int>(randomUnit() * starNames.size())];
+    add(currentStar.c_str(), -1, 0, static_cast<int>(80 + randomUnit() * 1000), 0, 1, colors::Gold);
+
+
+    //za zvijezdu dodajem nasumicno generisane planete
+    for (int i = 0; i < brojPlaneta; i++)
+    {
+        std::string currentPlanet = planetNames[static_cast<int>(randomUnit() * planetNames.size())];
+
+        double orbita = static_cast<int>(300 + randomUnit() * 2000);
+        double radijus = static_cast<int>(10 + randomUnit() * 90);
+        double faza = randomUnit() * 2.0 * Pi;
+        double period = static_cast<int>(orbita * 0.5 + randomUnit() * orbita * 2.0);
+
+        add(currentPlanet.c_str(), 0, orbita, radijus, faza, period, colors::Brown);
+    }
+
+    //za svaku planetu nasumicno nasumicni sateliti (uglavnom 0)
+
+    for (int i = 0; i < brojPlaneta; i++)
+    {
+        int brojSatelita = static_cast<int>(7 - randomUnit() * 10);
+        if (brojSatelita < 1) break;
+
+        for (int i = 0; i < brojSatelita; i++)
+        {
+			std::string currentSatellite = satelliteNames[static_cast<int>(randomUnit() * satelliteNames.size())];
+			double orbita = static_cast<int>(50 + randomUnit() * 200);
+			double radijus = static_cast<int>(5 + randomUnit() * 20);
+			double faza = randomUnit() * 2.0 * Pi;
+			double period = static_cast<int>(orbita * 0.5 + randomUnit() * orbita * 2.0);
+			add(currentSatellite.c_str(), i + 1, orbita, radijus, faza, period, colors::LightGray);
+        }
+    }
 }
 
 // Kreiranje planeta mjeseca i stanica sa parametrima orbita
