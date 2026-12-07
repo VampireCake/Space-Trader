@@ -6,5 +6,5 @@ Ovdje upisati ko radi koji task i status (izabrao/radim/zavrsen) (u pravilu u zb
 Vedad Kozica
 Din Softic
 Imran Seta
-Haris Torlak
+Haris Torlak radim 30
 ...
