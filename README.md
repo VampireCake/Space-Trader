@@ -9,4 +9,5 @@ Din Softic
 Imran Seta
 Haris Torlak radim 30
 Ahmed Bijelonja\
+Nikola Janjic - radim 1. i 5.
 ...
