@@ -1,0 +1,55 @@
+Zadatak: Potrebno je implementirati minimalno dva od donjih proširenja. Možete odabrati samo jedno proširenje sa težinom 1.
+1.	Canvas i iscrtavanje
+
+Br.	Zadatak	Opis	Težina
+1	Minimapa	Dodati mali radar koji prikazuje igrača, obližnje brodove i nebeska tijela.	3
+2	Oznaka odabranog objekta	Zamijeniti kružnu oznaku odabira sa četiri ugaone oznake. Prikazati naziv odabranog objekta i njegovu udaljenost od igrača.	2
+3	Indikatori stanja broda	Ispod vidljivih brodova iscrtati trake koje prikazuju stanje broda i štita. Sakriti ih u prikazu mape sistema.	2
+
+4	
+Navigacijska putanja	Iscrtati isprekidanu liniju od igrača do odredišta autopilota. Prikazati preostalu udaljenost i procijenjeno vrijeme dolaska na osnovu trenutne brzine.	
+2
+5	Trag kretanja broda	Pamtiti posljednjih 30 pozicija broda i povezati ih linijama. Omogućiti uključivanje i isključivanje prikaza traga.	3
+2.	Korisnički interfejs i obrada događaja
+
+Br.	Zadatak	Opis	Težina
+6	Tooltip objekta	Prikazati tooltip s relevantnim informacijama kada se pokazivač miša nalazi iznad planete ili broda.	2
+7	Filteri prikaza	Dodati checkbox kontrole za prikazivanje i sakrivanje orbita, naziva brodova, sigurnih zona i asteroida.	3
+8	Slider za zumiranje	Realizovati Canvas slider kojim se povlačenjem mijenja nivo zumiranja mape.	3
+9	Pomjeranje mape	Omogućiti pomjeranje mape sistema klikom i povlačenjem miša.	3
+10	Panel sa podacima o brodu	U posebnom panelu prikazati naziv, frakciju, brzinu, udaljenost i stanje trupa i štita odabranog broda.	2
+11	Pregled prethodnih poruka	Omogućiti korisniku pregled prethodnih poruka iz igre pomoću skrolanja.	3
+12	Indikator brzine	Iscrtati analogni indikator brzine s kazaljkom koja se rotira u skladu s trenutnom brzinom igrača.	2
+13	Meni za pauzu	Realizovati Canvas overlay s dugmadima Resume, Save, Load i Exit. Zaustaviti simulaciju dok je meni otvoren.	3
+14	Prečice na tastaturi	Dodati prečice za odabir obližnjih brodova i prelazak između luka.	1
+15	Sortiranje robe	Omogućiti sortiranje robe po nazivu, cijeni i dostupnoj količini.	3
+ 
+3.	Simulacija i logika igre
+
+Br.	Zadatak	Opis	Težina
+16	Brzina simulacije	Dodati brzine simulacije 1×, 2× i 4×. Zadržati postojeći fiksni vremenski korak simulacije.	3
+17	Upozorenje na količinu goriva	Prikazati upozorenje kada količina goriva padne ispod 20%, a kritično upozorenje ispod 10%.	1
+18	Predmeti za popravku	Dodati predmete koji popravljaju brod kada se pokupe.	3
+19	Prikupljanje goriva	Dodati spremnike goriva raspoređene po sistemu koji prilikom prikupljanja dopune gorivo broda.	3
+20	Vremenski ograničen boost	Ograničiti trajanje kontinuiranog korištenja boosta i uvesti period punjenja prije ponovnog korištenja.	3
+21	Pokretni asteroidi	Dodijeliti asteroidima brzinu i ažurirati njihove pozicije tokom simulacije.	3
+22	Vrste oružja	Dodati dva oružja između kojih igrač može birati, s različitim brzinama projektila, štetom i vremenom između pucanja.	4
+23	Dinamičke cijene robe	Omogućiti promjenu cijena robe u zavisnosti od dostupnih zaliha na tržištu.	3
+24	Klase brodova	Uvesti različite klase brodova s različitim izdržljivostima trupa, kapacitetima štita, brzinama i manevarskim sposobnostima.	4
+25	Poboljšani autopilot	Proširiti autopilot igrača tako da izbjegava planete i asteroide korištenjem postojeće logike navigacije NPC brodova.	4
+
+4.	Integrisana proširenja
+
+Br.	Zadatak	Opis	Težina
+26	Pregled misija	Proširiti ugovore o dostavi misijama lova na pirate i prikupljanja ostataka uništenih brodova. Prikazati ciljeve, nagrade i napredak.	5
+
+27	
+Prikaz statistike	Pratiti pređenu udaljenost, potrošnju goriva, broj ispaljenih projektila, preciznost, uništene brodove i zaradu od trgovine. Prikazati ih na posebnom ekranu.	
+4
+28	Grafici kretanja cijena	Bilježiti cijene robe tokom vremena i prikazati njihovu historiju pomoću linijskih grafikona na Canvasu.	5
+29	Više navigacijskih tačaka	Omogućiti igraču odabir više odredišta na mapi. Iscrtati putanju i automatski posjećivati odredišta zadanim redoslijedom.	4
+
+30	
+Dodatni solarni sistemi	Proširiti igru dodavanjem više solarnih sistema s vlastitim planetama, lukama, asteroidima i brodovima. Omogućiti putovanje igrača između solarnih sistema.	
+5
+
