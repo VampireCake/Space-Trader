@@ -4,11 +4,11 @@ Ovdje upisati ko radi koji task i status (izabrao/radim/zavrsen) (u pravilu u zb
 Za svaki zadatak napraviti svoj branch, napisati kod i testirati. Na kraju poslati merge request.
 
 
-Vedad Kozica \
+Vedad Kozica 13, 8\
 Din Softic 22,12\
 Imran Seta \
 Haris Torlak radim 30 \
 Ahmed Bijelonja 17,2,3\
 Mustafa Ceho 20, 5\
-Nikola Janjic - 1, 5\
+Nikola Janjic - 1, \
 ...
