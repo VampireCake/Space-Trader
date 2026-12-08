@@ -184,6 +184,8 @@ namespace space
         // Redoslijed je vazan jer kasnije naredbe prekrivaju ranije
         rectangle(0, 0, state._width, state._height, colors::Background);
         drawSpace(world);
+        //zad 1
+        drawRadar(world);
 
         // Dok je panel otvoren osnovni interfejs se vidi ali dugmad nisu aktivna
         _buttonsEnabled = !state._market && !state._help && state._confirmation == 0;
@@ -384,6 +386,79 @@ namespace space
         }
 
 
+    }
+
+    //zad 1
+    void Scene::drawRadar(const World& world)
+    {
+        constexpr double RadarRadius = 85.0;
+        constexpr double DetectionRange = 1000.0;
+        Vec2 center
+        {
+            _viewportWidth - RadarRadius - 24.0,
+            FlightTop + RadarRadius + 24.0
+        };
+
+        circle(center, RadarRadius, colors::Background);
+        circle(center, RadarRadius, colors::Green, false, 1.5);
+
+        
+        circle(center, RadarRadius * 0.5, colors::Orbit, false, 1.0);
+
+        const Vec2 playerPosition = world.player()._position;
+
+        auto radarPosition = [&](Vec2 position, Vec2& result) -> bool
+            {
+                Vec2 offset = position - playerPosition;
+                double distanceFromPlayer = offset.length();
+
+                if (distanceFromPlayer > DetectionRange)
+                {
+                    return false;
+                }
+
+                result = center + offset / DetectionRange * RadarRadius;
+                return true;
+            };
+
+        for (const auto& body : world.bodies())
+        {
+            Vec2 point;
+            if (radarPosition(body._position, point))
+            {
+                circle(point, 3.0, colors::Gold);
+            }
+        }
+
+
+        for (const auto& asteroid : world.asteroids())
+        {
+            Vec2 point;
+            if (radarPosition(asteroid._position, point))
+            {
+                circle(point, 2.0, colors::Gray);
+            }
+        }
+
+        
+        for (const auto& ship : world.ships())
+        {
+            Vec2 point;
+            if (radarPosition(ship._position, point))
+            {
+                std::uint32_t color = colors::Cyan;
+
+                if (ship._faction == Faction::Pirate)
+                {
+                    color = colors::Red;
+                }
+
+                circle(point, 3.0, color);
+            }
+        }
+
+        
+        circle(center, 4.0, colors::White);
     }
 
     // Svako nebesko tijelo prikazujemo jednim krugom

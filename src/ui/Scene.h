@@ -147,5 +147,7 @@ namespace space
         void drawMarket(const World& world);
         void drawHelp();
         void drawConfirmation();
+        //zad 1
+		void drawRadar(const World& world);
     };
 }
