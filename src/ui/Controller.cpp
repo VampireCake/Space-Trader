@@ -46,8 +46,11 @@ namespace space
             _accumulator = 0.0;
         }
 
-        // Kamera postepeno prati igraca umjesto trenutnog skoka na novu poziciju
-        _view._camera += (_world.player()._position - _view._camera) * (1.0 - std::exp(-std::min(elapsed, 0.15) * 8.0));
+        // Kamera prati igraca samo u lokalnom prikazu; sistemska mapa se pomjera misem.
+        if (!_view._map && !_draggingMap)
+        {
+            _view._camera += (_world.player()._position - _view._camera) * (1.0 - std::exp(-std::min(elapsed, 0.15) * 8.0));
+        }
     }
 
     // Logicke dimenzije nikad nisu manje od prostora potrebnog za interfejs
@@ -61,6 +64,8 @@ namespace space
     {
         _input = {};
         _held.fill(false);
+        _draggingMap = false;
+        _mapWasDragged = false;
     }
 
     // Gubitak fokusa zaustavlja igru i sprjecava zaglavljivanje komandi
@@ -177,6 +182,56 @@ namespace space
     void Controller::pointer(Vec2 position)
     {
         _view._mouse = position;
+    }
+
+    void Controller::beginMapDrag(Vec2 position)
+    {
+        _view._mouse = position;
+
+        if (!_scene.inViewport(position))
+        {
+            click(position, false);
+            return;
+        }
+
+        _draggingMap = true;
+        _mapWasDragged = false;
+        _dragStartMouse = position;
+        _dragStartCamera = _view._camera;
+    }
+
+    void Controller::updateMapDrag(Vec2 position)
+    {
+        _view._mouse = position;
+
+        if (!_draggingMap)
+        {
+            return;
+        }
+
+        Vec2 mouseDelta = position - _dragStartMouse;
+        if (mouseDelta.length() > 3.0)
+        {
+            _mapWasDragged = true;
+        }
+
+        _view._camera = _dragStartCamera - mouseDelta / _scene.scale();
+    }
+
+    void Controller::endMapDrag()
+    {
+        if (!_draggingMap)
+        {
+            return;
+        }
+
+        if (!_mapWasDragged)
+        {
+            click(_dragStartMouse, false);
+        }
+
+        _draggingMap = false;
+        _mapWasDragged = false;
     }
 
     // Obrada klika prvo provjerava dugmad pa tek onda objekte svijeta
@@ -296,6 +351,7 @@ namespace space
             break;
         case Map:
             _view._map = !_view._map;
+            _view._camera = _view._map ? Vec2{} : _world.player()._position;
             break;
         case Pause:
             _view._paused = !_view._paused;

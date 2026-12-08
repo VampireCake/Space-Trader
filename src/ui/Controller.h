@@ -17,6 +17,9 @@ namespace space
         void key(char character, bool pressed);
         void pointer(Vec2 position);
         void click(Vec2 position, bool secondary);
+        void beginMapDrag(Vec2 position);
+        void updateMapDrag(Vec2 position);
+        void endMapDrag();
         void action(int action);
         void loseFocus();
         void clearInput();
@@ -35,6 +38,11 @@ namespace space
         Input _input;
         std::array<bool, 256> _held{};
         std::string _savePath;
+
+        bool _draggingMap = false;
+        bool _mapWasDragged = false;
+        Vec2 _dragStartMouse;
+        Vec2 _dragStartCamera;
 
         // Preostalo vrijeme koje jos nije potroseno na korak simulacije
         double _accumulator = 0.0;

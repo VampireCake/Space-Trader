@@ -179,7 +179,7 @@ namespace space
 
         // Mapa prikazuje cijeli sistem dok lokalni prikaz prati kameru igraca
         _scale = state._map ? std::min(_viewportWidth / 11900.0, (state._height - FlightTop - FooterHeight - 52.0) / 11900.0) : state._zoom;
-        _camera = state._map ? Vec2{} : state._camera;
+        _camera = state._camera;
 
         // Redoslijed je vazan jer kasnije naredbe prekrivaju ranije
         rectangle(0, 0, state._width, state._height, colors::Background);
