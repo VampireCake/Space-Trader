@@ -5,8 +5,9 @@ Za svaki zadatak napraviti svoj branch, napisati kod i testirati. Na kraju posla
 
 
 Vedad Kozica \
-Din Softic \
+Din Softic 22,12\
 Imran Seta \
 Haris Torlak radim 30 \
-Ahmed Bijelonja\
+Ahmed Bijelonja 17,2,3\
+Mustafa Ceho 20, 5\
 ...
