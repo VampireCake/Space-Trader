@@ -54,10 +54,12 @@ namespace space
         }
         if (_view._paused)
         {
-            text(_viewportWidth - 210, 93, "PAUSED", colors::Green, 13);
+            text(_viewportWidth - 290, 93, "PAUSED", colors::Green, 13);                //promjenio Vedo
         }
-        button(_viewportWidth - 94, 87, 31, "+", ZoomIn);
-        button(_viewportWidth - 55, 87, 31, "-", ZoomOut);
+        //button(_viewportWidth - 94, 87, 31, "+", ZoomIn);                   //------------
+        //button(_viewportWidth - 55, 87, 31, "-", ZoomOut);
+        text(_viewportWidth - 190, 96, "ZOOM", colors::Muted, 10);              //dodao Vedo
+        slider(_viewportWidth - 145, 87, 125, _view._zoom, MinZoom, MaxZoom);
 
         // Desni panel je odvojen od svijeta i prikazuje stanje broda i dostupne akcije
         rectangle(right, HeaderHeight, SidebarWidth, _view._height - HeaderHeight, colors::Panel);
