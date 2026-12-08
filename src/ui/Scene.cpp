@@ -236,6 +236,23 @@ namespace space
             circle(center, radius, colors::Orbit, false);
         }
 
+        for (const auto& body : world.megaBodies())
+        {
+            if (body._parent < 0 || (body._parent != 0 && _view._map))
+            {
+                continue;
+            }
+
+            Vec2 center = worldToScreen(world.megaBodies()[body._parent]._position);
+            double radius = body._orbit * _scale;
+            if (radius > 12000.0 || center._x + radius < 0 || center._x - radius > _viewportWidth || center._y + radius < FlightTop || center._y - radius > _view._height - FooterHeight)
+            {
+                continue;
+            }
+
+            circle(center, radius, colors::Orbit, false);
+        }
+
         // Iscrtavamo samo asteroide ciji je centar u vidljivom prostoru
         for (const auto& rock : world.asteroids())
         {
@@ -249,6 +266,12 @@ namespace space
         for (std::size_t i = 0; i < world.bodies().size(); ++i)
         {
             drawBody(world.bodies()[i], static_cast<int>(i));
+            
+        }
+
+        for (std::size_t i = 0; i < world.megaBodies().size(); i++)
+        {
+            drawBody(world.megaBodies()[i], static_cast<int>(i));
         }
 
         // Salvage prikazujemo kao romb
@@ -389,6 +412,13 @@ namespace space
     // Svako nebesko tijelo prikazujemo jednim krugom
     void Scene::drawBody(const Body& body, int index)
     {
+        //crtanje jump gate-ova, ovo je cisto nagadjanje i kopiranje nista ne razumijem kako ovo radi
+        Vec2 jumpGate1 = { -4000, -4000 };
+        Vec2 jumpGate2 = { 4000, 4000 };
+
+		//circle(worldToScreen(jumpGate1), 12, colors::Green, false);
+		circle(worldToScreen(jumpGate2), 12, colors::Green, false);
+
         Vec2 center = worldToScreen(body._position);
         // Na mapi koristimo uvecane simbole da mala tijela ostanu vidljiva
         double minimum = 2.0;

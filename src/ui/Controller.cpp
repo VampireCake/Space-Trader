@@ -10,8 +10,46 @@ namespace space
     // Kontroler povezuje simulaciju stanje prikaza i ulazne dogadjaje
     Controller::Controller(std::string savePath) : _savePath(std::move(savePath))
     {
+        _universe.push_back(_world);
+        
         _view._camera = _world.player()._position;
         _view._map = true;
+    }
+
+    void Controller::interstellar(int destination)
+    {
+        if (destination < 0)
+        {
+            return;
+        }
+
+        _universe[_currentWorld] = _world;
+        _currentWorld = destination;
+        _world = _universe[_currentWorld];
+
+        _world.teleportPlayer();
+
+        _view._camera = _world.player()._position;
+        _view._map = true;
+    }
+
+    void Controller::checkJump()
+    {
+        if (distance(_world.player()._position, { -4000,-4000 }) < 200)
+        {
+            World noviSvijet(false);
+            _universe.push_back(noviSvijet);
+            interstellar(_universe.size()-1);
+            return;
+        }
+
+        if (distance(_world.player()._position, { 4000,4000 }) < 200)
+        {
+            World noviSvijet(false);
+            _universe.push_back(noviSvijet);
+            interstellar(_universe.size() - 1);
+            return;
+        }
     }
 
     // Provjeravamo da li su rucne komande leta trenutno dozvoljene
@@ -39,6 +77,8 @@ namespace space
                 // Market prozor ne zaustavlja svijet ali blokira rucne komande leta
                 _world.step(fixedStep, _view._market ? Input{} : _input);
                 _accumulator -= fixedStep;
+
+                checkJump();
             }
         }
         else
@@ -237,6 +277,7 @@ namespace space
             _view._selectedShip = -1;
             return;
         }
+
 
         // Ako nije izabrano tijelo trazimo najblizi aktivni brod
         closest = 17.0;

@@ -69,6 +69,10 @@ add_executable(SpaceTraderCanvas
     src/ui/SpaceWindow.h
     res/DevRes.xml
     res/main.xml
+    res/constellationNames.txt
+    res/natural_planet_satellites.txt
+    res/official_planet_names.txt
+    res/official_star_names.txt
 )
 target_include_directories(SpaceTraderCanvas SYSTEM PRIVATE "${NATID_SDK_INC}")
 target_link_libraries(SpaceTraderCanvas PRIVATE SpaceTraderCore)
