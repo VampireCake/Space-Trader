@@ -10,5 +10,5 @@ Imran Seta \
 Haris Torlak radim 30 \
 Ahmed Bijelonja 17,2,3\
 Mustafa Ceho 20, 5\
-Nikola Janjic - 1, \
+Nikola Janjic - 1, 9\
 ...
