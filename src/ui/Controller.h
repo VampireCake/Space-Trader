@@ -47,6 +47,9 @@ namespace space
         // Preostalo vrijeme koje jos nije potroseno na korak simulacije
         double _accumulator = 0.0;
 
+        void cycleShip(int direction);
+        void cyclePort(int direction);
+
         bool flightBlocked() const;
 		int zoomLevel() const;                  //dodao vedo
         void setZoomLevel(int level);

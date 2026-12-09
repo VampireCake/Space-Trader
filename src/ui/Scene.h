@@ -85,7 +85,7 @@ namespace space
         Save,
         Load,
         Help,
-        ZoomIn,                 //-------------------
+        ZoomIn,                 
         ZoomOut,
         ClosePanel,
         Repair,
@@ -99,6 +99,10 @@ namespace space
         QuantityOne,
         QuantityFive,
         QuantityTen,
+        PreviousShip,               //dodao vedad (jako je vazno da bude zadnje prije zadanih vrijednosti da se ne poremeti ako se enum koristio po broju (to ne treba raditi))
+        NextShip,
+        PreviousPort,
+        NextPort,
         BuyBase = 100,
         SellBase = 110,
         UpgradeBase = 120,
