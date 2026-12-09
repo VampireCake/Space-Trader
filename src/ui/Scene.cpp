@@ -276,7 +276,7 @@ namespace space
     }
 
     // Provjera da li se tacka nalazi u prostoru leta bez okolnih panela
-    bool Scene::inViewport(Vec2 point) const
+    bool Scene::inViewport(Vec2 point) const //__________________TREBA MI__________
     {
         return point._x >= 0.0 && point._x < _viewportWidth && point._y >= FlightTop && point._y < _view._height - FooterHeight;
     }
@@ -292,6 +292,22 @@ namespace space
     }
     const std::vector<SliderHitBox>& Scene::sliders() const {           //dodao Vedo
         return _sliders;
+    }
+
+
+ // Crtanje traga
+    void Scene:: drawTrace(const World& world) {  // DODATAK MUKI MEISTER
+        
+        const auto& positions = world.GetTraces();
+        for (size_t i = 1; i < positions.size(); i++) {
+
+            const Vec2 first = worldToScreen(positions[i - 1]);
+            const Vec2 second = worldToScreen(positions[i]);
+
+            if (inViewport(first) || inViewport(second))
+           line(first, second, colors::Orange, 1.0);
+        }
+   
     }
 
 // Pravljenje scene
@@ -449,6 +465,8 @@ namespace space
                 line(point, tail, color, width);
             }
         }
+
+        if(_view._viewTrace) drawTrace(world);
 
         // Cestice se smanjuju kako im istice vrijeme zivota
         for (const auto& particle : world.particles())

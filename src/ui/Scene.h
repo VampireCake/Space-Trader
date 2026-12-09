@@ -92,6 +92,7 @@ namespace space
         Refuel,
         ContractAction,
         Tow,
+        Trace,                  //------MUKINATOR------
         ConfirmTow,
         NewGame,
         ConfirmNew,
@@ -111,7 +112,8 @@ namespace space
 
     // Stanje interfejsa je odvojeno od podataka simulacije
     struct ViewState
-    {
+    {   
+        bool _viewTrace = false;  // ------ SNIPERKILLER MUKI 6969 ----------
         bool _map = false;
         bool _paused = false;
         bool _market = false;
@@ -125,6 +127,7 @@ namespace space
         double _width = 1360.0;
         double _height = 860.0;
         Vec2 _mouse;
+        
     };
 
 
@@ -138,6 +141,7 @@ namespace space
         Vec2 screenToWorld(Vec2 point) const;
         bool inViewport(Vec2 point) const;
         double scale() const;
+        
 
     private:
 
@@ -182,6 +186,7 @@ namespace space
         void drawConfirmation();
         void setTooltip(Vec2 position, std::vector<std::string> lines);             //dodao vedo ovo
         void drawTooltip();
+        void drawTrace(const World& world); // ------ GAMER MUKI ------
         //zad 1
 		void drawRadar(const World& world);
     };
