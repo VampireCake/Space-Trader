@@ -65,6 +65,13 @@ namespace space
         bool contains(Vec2 point) const;
     };
 
+
+    struct TooltipData                  //dodao vedo
+    {
+        Vec2 _position;
+        std::vector<std::string> _lines;
+    };
+
     // Identifikatori povezuju nacrtana dugmad sa akcijama kontrolera
     enum Action
     {
@@ -135,6 +142,8 @@ namespace space
         std::vector<HitBox> _buttons;
         std::vector<SliderHitBox> _sliders;                     //dodao vedo
 
+        TooltipData _tooltip;                                   //dodao vedo
+
         ViewState _view;
 
         double _scale = 1.0;
@@ -163,5 +172,7 @@ namespace space
         void drawMarket(const World& world);
         void drawHelp();
         void drawConfirmation();
+        void setTooltip(Vec2 position, std::vector<std::string> lines);             //dodao vedo ovo
+        void drawTooltip();
     };
 }
