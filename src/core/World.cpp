@@ -86,9 +86,11 @@ void World::reset(std::uint32_t seed)
     _fuel = config::MaximumFuel;
     _marketClock = 0.0;
     _grace = config::StartingGrace;
-    _remainingboost = config::BoostDuration; // DODATAK
-    _boostcooldown = config::BoostCooldown; // DODATAK
-    _lasttimeused = 0.0; // DODATAK
+    _remainingboost = config::BoostDuration; // DODATAK MUKI 
+    _boostcooldown = config::BoostCooldown; // DODATAK MUKI 
+    _lasttimeused = 0.0; // DODATAK MUKI  MUKI 
+    _traceStepCounter = 0; // IKUM
+    _traces = {}; //DODATAK MUKI  MUKI  MUKI
     _credits = config::StartingCredits;
     _dockedPort = 0;
     _partner = -1;
@@ -259,8 +261,11 @@ void World::step(double delta, const Input& input)
     _time += delta;
     _grace = std::max(0.0, _grace - delta);
     // Redoslijed azuriranja od kretanja do borbe efekata i ekonomije
+
+    
     updateOrbits();
     updatePlayer(delta, input);
+    trace(config::HowFine); // -------------  Muky4132  ------------
     updateTraffic(delta);
     updateCombat(delta);
     updateEffects(delta);
@@ -316,9 +321,26 @@ void World::steer(Ship& ship, Vec2 destination, double speed, double delta)
     ship._thrusting = difference.length() > 35.0;
 }
 
-double World::remainingboost() const { // DODATAK
+double World::remainingboost() const { // DODATAK MUKI 
 return _remainingboost;
 }
+
+void World::trace(int n) {
+   
+   
+    if (n <= 0 || ++_traceStepCounter < config::Interval) 
+        return;
+    
+    _traceStepCounter = 0;
+    _traces.push_front(player()._position);
+
+    if (_traces.size() > n) _traces.pop_back();
+       
+    
+
+}
+
+const std::deque <Vec2>& World:: GetTraces() const { return _traces; }
 
 
 //------------- Punjenje Boosta ---------------

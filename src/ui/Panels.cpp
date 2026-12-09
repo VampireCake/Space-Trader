@@ -34,6 +34,7 @@ namespace space
         headerButton(97, _view._map ? "M  Flight" : "M  System", Map, _view._map);
         headerButton(94, "B  Market", MarketPanel, _view._market);
         headerButton(86, _view._paused ? "P  Resume" : "P  Pause", Pause, _view._paused);
+        headerButton(90, _view._viewTrace ? "T No Trace" : "T Trace", Trace, _view._viewTrace); // MUKIEV DODATAK
         headerButton(65, "Save", Save);
         headerButton(65, "Load", Load);
         headerButton(65, "Help", Help, _view._help);

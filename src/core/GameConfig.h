@@ -46,6 +46,8 @@ inline constexpr double ShieldRecharge = 4.0;
 inline constexpr double DockShieldRecharge = 12.0;
 inline constexpr double ShieldUpgrade = 30.0;
 inline constexpr int CargoUpgrade = 20;
+inline constexpr int HowFine = 30; // MUKIIIII
+inline constexpr int Interval = 10;
 
 
 

@@ -135,6 +135,9 @@ namespace space
 
         switch (code)
         {
+        case 't':
+            action(Trace);
+            break;
         case 'm':
             action(Map);
             break;
@@ -395,6 +398,10 @@ namespace space
         case SalvageAction:
             _world.collectSalvage();
             break;
+        case Trace:
+            if (!_view._viewTrace) _view._viewTrace = true;
+            else _view._viewTrace = false;                         // ------- xXMUKIXx -----------
+            break;   
         case Save:
             _world.save(_savePath);
             break;

@@ -8,6 +8,7 @@
 #include <deque>
 #include <string>
 #include <vector>
+#include <deque>
 
 namespace space
 {
@@ -153,6 +154,7 @@ public:
     void upgrade(int type);
     void acceptContract();
     void emergencyTow();
+    void trace(int n);
     bool save(const std::string& path);
     bool load(const std::string& path);
     void message(const std::string& text);
@@ -169,6 +171,7 @@ public:
     const std::array<int, GoodsCount>& cargo() const;
     const Contract& contract() const;
     const Market& market(int port) const;
+    const std::deque <Vec2>& GetTraces() const;
     int credits() const;
     int dockedPort() const;
     int tradingPartner() const;
@@ -198,6 +201,7 @@ public:
 private:
     Ship _player;
     
+    std::deque<Vec2> _traces; // DODATAK MUKI
     std::vector<Body> _bodies;
     std::vector<Ship> _ships;
     std::vector<Shot> _shots;
@@ -214,9 +218,10 @@ private:
     double _fuel = config::MaximumFuel;
     double _marketClock = 0.0;
     double _grace = config::StartingGrace;
-    double _remainingboost = config::BoostDuration; // DODATAK
-    double _boostcooldown = config::BoostCooldown; // DODATAK
-    double _lasttimeused = 0.0; // DODATAK
+    double _remainingboost = config::BoostDuration; // DODATAK MUKI 
+    double _boostcooldown = config::BoostCooldown; // DODATAK MUKI 
+    double _lasttimeused = 0.0; // DODATAK MUKI 
+    int _traceStepCounter = 0.0; // MUKISTOR
     int _credits = config::StartingCredits;
     int _dockedPort = 0;
     int _partner = -1;
