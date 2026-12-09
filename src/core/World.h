@@ -140,11 +140,11 @@ class World
 public:
     World();
 
-    //novi konstruktor koji izostavlja solarni sistem
-    World(bool homeWorld);
+    World(bool homeWorld); //novi konstruktor koji izostavlja solarni sistem
+    
 
     void reset(std::uint32_t seed = 16012026);
-    void resetSecond(std::uint32_t seed = 16012026);
+    void resetSecond(std::uint32_t seed = 16012026); // reset koristen za mega sisteme
     void step(double delta, const Input& input);
     void setCourse(Vec2 position, int body = -1);
     void cancelCourse();
@@ -162,8 +162,8 @@ public:
 
     const Ship& player() const;
     const std::vector<Body>& bodies() const;
-    const std::vector<Body>& megaBodies() const;
-    const std::vector<Body>& jumpGates() const;
+    const std::vector<Body>& megaBodies() const; //vraca vektor novih random tijela
+    const std::vector<Body>& jumpGates() const;  //privremena ideja, ne znam hocu li ovo koristiti
     const std::vector<Ship>& ships() const;
     const std::vector<Shot>& shots() const;
     const std::vector<Particle>& particles() const;
