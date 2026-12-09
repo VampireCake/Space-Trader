@@ -33,6 +33,13 @@ namespace space
     {
         return point._x >= _position._x && point._x <= _position._x + _size._x && point._y >= _position._y && point._y <= _position._y + _size._y;
     }
+    bool SliderHitBox::contains(Vec2 point) const               //dodao vedo
+    {
+            return point._x >= _position._x
+            && point._x <= _position._x + _size._x
+            && point._y >= _position._y
+            && point._y <= _position._y + _size._y;
+    }
 
     // Dodavanje ispunjenog pravougaonika u listu naredbi
     void Scene::rectangle(double x, double y, double width, double height, std::uint32_t color)
@@ -132,6 +139,55 @@ namespace space
     }
 
     // Gauge koristi popunjeni dio proporcionalan vrijednosti //---------------------------------------------------------------
+    void Scene::slider(double x, double y, double width, double value, double minValue, double maxValue, bool enabled){ //dodao Vedo
+    
+        if (maxValue <= minValue)
+        {
+            return;
+        }
+
+        enabled = enabled && _buttonsEnabled;
+
+        const double trackX = x + 8.0;
+        const double trackWidth = std::max(1.0, width - 16.0);
+        const double trackY = y + 15.0;
+
+        SliderHitBox box{
+            { trackX, y + 5.0 },
+            { trackWidth, 20.0 },
+            minValue,
+            maxValue
+        };
+
+        const double fraction = std::clamp(
+            (value - minValue) / (maxValue - minValue),
+            0.0,
+            1.0);
+
+        const double thumbX = trackX + fraction * trackWidth;
+        const bool hovered = box.contains(_view._mouse);
+
+        line({ trackX, trackY },
+            { trackX + trackWidth, trackY },
+            enabled ? colors::Border : colors::DarkButton,
+            4.0);
+
+        line({ trackX, trackY },
+            { thumbX, trackY },
+            enabled ? colors::Green : colors::Muted,
+            4.0);
+
+        circle({ thumbX, trackY },
+            hovered ? 8.0 : 7.0,
+            enabled ? (hovered ? colors::Hover : colors::Green) : colors::Muted);
+
+        if (enabled)
+        {
+            _sliders.push_back(box);
+        }
+    }
+
+    // Gauge koristi popunjeni dio proporcionalan vrijednosti
     void Scene::gauge(double x, double y, double width, const std::string& label, double fraction, std::uint32_t color)
     {
         fraction = std::clamp(fraction, 0.0, 1.0);
@@ -167,10 +223,14 @@ namespace space
     {
         return _buttons;
     }
+    const std::vector<SliderHitBox>& Scene::sliders() const {           //dodao Vedo
+        return _sliders;
+    }
 
 // Pravljenje scene
     const std::vector<DrawCommand>& Scene::compose(const World& world, const ViewState& state)
     {
+        _sliders.clear();           //dodao vedo
         _commands.clear();
         _buttons.clear();
         _view = state;
@@ -186,6 +246,8 @@ namespace space
         // Redoslijed je vazan jer kasnije naredbe prekrivaju ranije
         rectangle(0, 0, state._width, state._height, colors::Background);
         drawSpace(world);
+        //zad 1
+        drawRadar(world);
 
         // Dok je panel otvoren osnovni interfejs se vidi ali dugmad nisu aktivna
         _buttonsEnabled = !state._market && !state._help && state._confirmation == 0;
@@ -386,6 +448,79 @@ namespace space
         }
 
 
+    }
+
+    //zad 1
+    void Scene::drawRadar(const World& world)
+    {
+        constexpr double RadarRadius = 85.0;
+        constexpr double DetectionRange = 1000.0;
+        Vec2 center
+        {
+            _viewportWidth - RadarRadius - 24.0,
+            FlightTop + RadarRadius + 24.0
+        };
+
+        circle(center, RadarRadius, colors::Background);
+        circle(center, RadarRadius, colors::Green, false, 1.5);
+
+        
+        circle(center, RadarRadius * 0.5, colors::Orbit, false, 1.0);
+
+        const Vec2 playerPosition = world.player()._position;
+
+        auto radarPosition = [&](Vec2 position, Vec2& result) -> bool
+            {
+                Vec2 offset = position - playerPosition;
+                double distanceFromPlayer = offset.length();
+
+                if (distanceFromPlayer > DetectionRange)
+                {
+                    return false;
+                }
+
+                result = center + offset / DetectionRange * RadarRadius;
+                return true;
+            };
+
+        for (const auto& body : world.bodies())
+        {
+            Vec2 point;
+            if (radarPosition(body._position, point))
+            {
+                circle(point, 3.0, colors::Gold);
+            }
+        }
+
+
+        for (const auto& asteroid : world.asteroids())
+        {
+            Vec2 point;
+            if (radarPosition(asteroid._position, point))
+            {
+                circle(point, 2.0, colors::Gray);
+            }
+        }
+
+        
+        for (const auto& ship : world.ships())
+        {
+            Vec2 point;
+            if (radarPosition(ship._position, point))
+            {
+                std::uint32_t color = colors::Cyan;
+
+                if (ship._faction == Faction::Pirate)
+                {
+                    color = colors::Red;
+                }
+
+                circle(point, 3.0, color);
+            }
+        }
+
+        
+        circle(center, 4.0, colors::White);
     }
 
     // Svako nebesko tijelo prikazujemo jednim krugom
