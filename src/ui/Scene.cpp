@@ -33,6 +33,14 @@ namespace space
     {
         return point._x >= _position._x && point._x <= _position._x + _size._x && point._y >= _position._y && point._y <= _position._y + _size._y;
     }
+    bool SliderHitBox::contains(Vec2 point) const               //dodao vedo
+    {
+            return point._x >= _position._x
+            && point._x <= _position._x + _size._x
+            && point._y >= _position._y
+            && point._y <= _position._y + _size._y;
+    }
+
 
     // Dodavanje ispunjenog pravougaonika u listu naredbi
     void Scene::rectangle(double x, double y, double width, double height, std::uint32_t color)
@@ -58,7 +66,7 @@ namespace space
         _commands.push_back(std::move(command));
     }
 
-    // Dodavanje linije
+    // Dodavanje linije //------------------------------------------------------------
     void Scene::line(Vec2 first, Vec2 second, std::uint32_t color, double width)
     {
         DrawCommand command;
@@ -69,6 +77,7 @@ namespace space
         command._width = width;
         _commands.push_back(std::move(command));
     }
+    //---------------------------------------------------------------------------------
 
     // Dodavanje poligona opisanog nizom vrhova
     void Scene::polygon(const std::vector<Vec2>& points, std::uint32_t color)
@@ -90,6 +99,72 @@ namespace space
         command._color = color;
         command._fontSize = size;
         _commands.push_back(std::move(command));
+    }
+	//Iscrtavanje tooltipa uz planete
+    void Scene::setTooltip(Vec2 position, std::vector<std::string> lines)
+    {
+        _tooltip._position = position;
+        _tooltip._lines = std::move(lines);
+    }
+
+    void Scene::drawTooltip()
+    {
+        if (_tooltip._lines.empty()
+            || _view._help
+            || _view._market
+            || _view._confirmation != 0)
+        {
+            return;
+        }
+
+        constexpr double Padding = 8.0;
+        constexpr double LineHeight = 17.0;
+        constexpr double FontSize = 11.0;
+
+        std::size_t longestLine = 0;
+        for (const auto& line : _tooltip._lines)
+        {
+            longestLine = std::max(longestLine, line.size());
+        }
+
+        const double width = std::max(
+            120.0,
+            Padding * 2.0 + static_cast<double>(longestLine) * 7.0);
+
+        const double height =
+            Padding * 2.0 + static_cast<double>(_tooltip._lines.size()) * LineHeight;
+
+        double x = _tooltip._position._x + 16.0;
+        double y = _tooltip._position._y + 16.0;
+
+        if (x + width > _view._width - 8.0)
+        {
+            x = _tooltip._position._x - width - 16.0;
+        }
+
+        if (y + height > _view._height - FooterHeight)
+        {
+            y = _tooltip._position._y - height - 16.0;
+        }
+
+        x = std::clamp(x, 8.0, std::max(8.0, _view._width - width - 8.0));
+        y = std::clamp(
+            y,
+            FlightTop + 4.0,
+            std::max(FlightTop + 4.0, _view._height - FooterHeight - height - 4.0));
+
+        rectangle(x, y, width, height, colors::DarkPanel);
+        rectangle(x, y, width, 1.0, colors::Border);
+
+        for (std::size_t i = 0; i < _tooltip._lines.size(); ++i)
+        {
+            text(
+                x + Padding,
+                y + Padding + static_cast<double>(i) * LineHeight,
+                _tooltip._lines[i],
+                colors::Text,
+                static_cast<int>(FontSize));
+        }
     }
 
     // Dugme Canvasa se sastoji od grafike teksta i zone klika
@@ -130,6 +205,55 @@ namespace space
         }
     }
 
+    // Gauge koristi popunjeni dio proporcionalan vrijednosti //---------------------------------------------------------------
+    void Scene::slider(double x, double y, double width, double value, double minValue, double maxValue, bool enabled){ //dodao Vedo
+    
+        if (maxValue <= minValue)
+        {
+            return;
+        }
+
+        enabled = enabled && _buttonsEnabled;
+
+        const double trackX = x + 8.0;
+        const double trackWidth = std::max(1.0, width - 16.0);
+        const double trackY = y + 15.0;
+
+        SliderHitBox box{
+            { trackX, y + 5.0 },
+            { trackWidth, 20.0 },
+            minValue,
+            maxValue
+        };
+
+        const double fraction = std::clamp(
+            (value - minValue) / (maxValue - minValue),
+            0.0,
+            1.0);
+
+        const double thumbX = trackX + fraction * trackWidth;
+        const bool hovered = box.contains(_view._mouse);
+
+        line({ trackX, trackY },
+            { trackX + trackWidth, trackY },
+            enabled ? colors::Border : colors::DarkButton,
+            4.0);
+
+        line({ trackX, trackY },
+            { thumbX, trackY },
+            enabled ? colors::Green : colors::Muted,
+            4.0);
+
+        circle({ thumbX, trackY },
+            hovered ? 8.0 : 7.0,
+            enabled ? (hovered ? colors::Hover : colors::Green) : colors::Muted);
+
+        if (enabled)
+        {
+            _sliders.push_back(box);
+        }
+    }
+
     // Gauge koristi popunjeni dio proporcionalan vrijednosti
     void Scene::gauge(double x, double y, double width, const std::string& label, double fraction, std::uint32_t color)
     {
@@ -138,6 +262,7 @@ namespace space
         rectangle(x, y + 21, width, 4, colors::Button);
         rectangle(x, y + 21, width * fraction, 4, color);
     }
+    //---------------------------------------------------------------------------------------------------------------------------
 
     // Oduzimamo poziciju kamere zatim skaliramo i dodajemo centar ekrana
     Vec2 Scene::worldToScreen(Vec2 point) const
@@ -165,10 +290,15 @@ namespace space
     {
         return _buttons;
     }
+    const std::vector<SliderHitBox>& Scene::sliders() const {           //dodao Vedo
+        return _sliders;
+    }
 
 // Pravljenje scene
     const std::vector<DrawCommand>& Scene::compose(const World& world, const ViewState& state)
     {
+        _sliders.clear();           //dodao vedo
+        _tooltip._lines.clear();    //dodao vedo
         _commands.clear();
         _buttons.clear();
         _view = state;
@@ -187,6 +317,11 @@ namespace space
         // Redoslijed je vazan jer kasnije naredbe prekrivaju ranije
         rectangle(0, 0, state._width, state._height, colors::Background);
         drawSpace(world);
+        //zad 1
+        drawRadar(world);
+
+        //Crtamo tooltips dodao vedo
+        drawTooltip();
 
         // Dok je panel otvoren osnovni interfejs se vidi ali dugmad nisu aktivna
         _buttonsEnabled = !state._market && !state._help && state._confirmation == 0;
@@ -389,6 +524,79 @@ namespace space
 
     }
 
+    //zad 1
+    void Scene::drawRadar(const World& world)
+    {
+        constexpr double RadarRadius = 85.0;
+        constexpr double DetectionRange = 1000.0;
+        Vec2 center
+        {
+            _viewportWidth - RadarRadius - 24.0,
+            FlightTop + RadarRadius + 24.0
+        };
+
+        circle(center, RadarRadius, colors::Background);
+        circle(center, RadarRadius, colors::Green, false, 1.5);
+
+        
+        circle(center, RadarRadius * 0.5, colors::Orbit, false, 1.0);
+
+        const Vec2 playerPosition = world.player()._position;
+
+        auto radarPosition = [&](Vec2 position, Vec2& result) -> bool
+            {
+                Vec2 offset = position - playerPosition;
+                double distanceFromPlayer = offset.length();
+
+                if (distanceFromPlayer > DetectionRange)
+                {
+                    return false;
+                }
+
+                result = center + offset / DetectionRange * RadarRadius;
+                return true;
+            };
+
+        for (const auto& body : world.bodies())
+        {
+            Vec2 point;
+            if (radarPosition(body._position, point))
+            {
+                circle(point, 3.0, colors::Gold);
+            }
+        }
+
+
+        for (const auto& asteroid : world.asteroids())
+        {
+            Vec2 point;
+            if (radarPosition(asteroid._position, point))
+            {
+                circle(point, 2.0, colors::Gray);
+            }
+        }
+
+        
+        for (const auto& ship : world.ships())
+        {
+            Vec2 point;
+            if (radarPosition(ship._position, point))
+            {
+                std::uint32_t color = colors::Cyan;
+
+                if (ship._faction == Faction::Pirate)
+                {
+                    color = colors::Red;
+                }
+
+                circle(point, 3.0, color);
+            }
+        }
+
+        
+        circle(center, 4.0, colors::White);
+    }
+
     // Svako nebesko tijelo prikazujemo jednim krugom
     void Scene::drawBody(const Body& body, int index)
     {
@@ -416,6 +624,25 @@ namespace space
         }
 
         circle(center, radius, body._color);
+
+        if (distance(_view._mouse, center) <= radius + 6.0)         //dodao vedad za hover planete
+        {
+            std::vector<std::string> lines;
+            lines.push_back(body._name);
+
+            if (body._port >= 0)
+            {
+                lines.push_back(
+                    std::string("Port: ") + World::portName(body._port));
+                lines.push_back("Safe zone");
+            }
+            else
+            {
+                lines.push_back("No port services");
+            }
+
+            setTooltip(_view._mouse, std::move(lines));
+        }
 
         if (index == 0)
         {
@@ -511,6 +738,23 @@ namespace space
             size = 16.0;
         }
 
+        //dodao vedo hover za brod
+        if (distance(_view._mouse, point) <= size + 7.0)
+        {
+            const int hullPercent = static_cast<int>(std::round(
+                100.0 * ship._hull / config::MaximumHull));
+
+            std::vector<std::string> lines;
+            lines.push_back(ship._name);
+            lines.push_back(
+                std::string("Faction: ") + World::factionName(ship._faction));
+            lines.push_back("Hull: " + std::to_string(hullPercent) + "%");
+            lines.push_back(
+                "Shield: " + std::to_string(static_cast<int>(std::round(ship._shield))));
+
+            setTooltip(_view._mouse, std::move(lines));
+        }
+
 
         // ------------------------------------------------------------
         // 3. Lokalni koordinatni sistem broda
@@ -582,6 +826,8 @@ namespace space
         Vec2 rearCenter = point - forward * size * 0.35;
 
         polygon({ frontPoint, leftWing, rearCenter, rightWing }, color);
+
+
 
 
         // ------------------------------------------------------------

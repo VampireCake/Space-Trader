@@ -19,6 +19,7 @@ namespace space
         double right = _viewportWidth;
         double bottom = _view._height - FooterHeight;
         double FuelLeft = world.fuel() / config::MaximumFuel;
+        // ---------------- HEADER: title, buttons, credits -----------
         rectangle(0, 0, _view._width, HeaderHeight, colors::DarkPanel);
         rectangle(0, HeaderHeight - 1, _view._width, 1, colors::Orbit);
         text(24, 14, "SPACE TRADER", colors::White, 15);
@@ -40,6 +41,7 @@ namespace space
         text(_view._width - 270, 18, integer(world.credits()) + " cr", colors::Gold, 22);
         text(_view._width - 270, 46, "GOAL:  " + std::to_string(config::VictoryCredits), colors::Muted, 10);
 
+        // ---------------- VIEW BAR: mode, scale, zoom --------------------
         // Traka je iznad prostora igre pa oznake planeta ne mogu prekriti kontrole
         rectangle(0, HeaderHeight, _viewportWidth, FlightTop - HeaderHeight, colors::DarkPanel);
         rectangle(0, FlightTop - 1, _viewportWidth, 1, colors::Orbit);
@@ -55,7 +57,7 @@ namespace space
         }
         if (_view._paused)
         {
-            text(_viewportWidth - 210, 93, "PAUSED", colors::Green, 13);
+            text(_viewportWidth - 290, 93, "PAUSED", colors::Green, 13);                //promjenio Vedo
         }
         if(FuelLeft < 0.10)
         {
@@ -64,9 +66,12 @@ namespace space
         {
             text(_viewportWidth - 210, 113, "LOW FUEL", colors::Gold, 13);
 		}
-        button(_viewportWidth - 94, 87, 31, "+", ZoomIn);
-        button(_viewportWidth - 55, 87, 31, "-", ZoomOut);
+        //button(_viewportWidth - 94, 87, 31, "+", ZoomIn);                   //------------
+        //button(_viewportWidth - 55, 87, 31, "-", ZoomOut);
+        text(_viewportWidth - 190, 96, "ZOOM", colors::Muted, 10);              //dodao Vedo
+        slider(_viewportWidth - 145, 87, 125, _view._zoom, MinZoom, MaxZoom);
 
+        // ---------------- SIDEBAR: ship, ports, actions ------------------
         // Desni panel je odvojen od svijeta i prikazuje stanje broda i dostupne akcije
         rectangle(right, HeaderHeight, SidebarWidth, _view._height - HeaderHeight, colors::Panel);
         rectangle(right, HeaderHeight, 1, _view._height - HeaderHeight, colors::Orbit);
@@ -145,7 +150,16 @@ namespace space
         button(x, _view._height - 50, 124, "R  Rescue", Tow);
         button(x + 132, _view._height - 50, 124, "New voyage", NewGame);
 
+        // ---------- BOOST indicator ----------------
+        // boost gauge je centriran i na dnu glavnog ekrana
+        constexpr double BGwidth = 150;
+        double BGx = (_viewportWidth - BGwidth) / 2.0;
+        gauge(BGx, bottom - 35, BGwidth, "BOOST",
+            world.remainingboost() / config::BoostDuration,
+            colors::Cyan);
+        // ---------------- FOOTER: log, controls, weapon status ------------
         // Donja traka sadrzi posljednju poruku
+        
         rectangle(0, bottom, _viewportWidth, FooterHeight, colors::DarkPanel);
         rectangle(0, bottom, _viewportWidth, 1, colors::Orbit);
         text(24, bottom + 12, "FLIGHT RECORDER", colors::Green, 10);
@@ -194,6 +208,7 @@ namespace space
             weaponStatus = world.player()._cooldown > 0.0 ? "CANNON COOLING DOWN" : "CANNON READY";
         }
 
+        // ---------------- DISABLED-SHIP OVERLAY ---------------------------
         text(220, bottom + 12, weaponStatus, world.inSafeZone(world.player()._position) ? colors::Gold : colors::LightCyan, 11);
 
         if (world.player()._hull <= 0.0)

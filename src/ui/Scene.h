@@ -16,6 +16,9 @@ namespace space
     constexpr double SidebarWidth = 300.0;
     constexpr double ButtonHeight = 30.0;
     constexpr double ButtonGap = 8.0;
+    constexpr double MinZoom = 0.12;                    //dodao Vedad
+    constexpr double MaxZoom = 1.8;
+    constexpr int ZoomPositionCount = 10;
 
     enum class Primitive
     {
@@ -52,6 +55,23 @@ namespace space
         bool contains(Vec2 point) const;
     };
 
+    struct SliderHitBox                      //dodao Vedad
+    {
+        Vec2 _position;
+        Vec2 _size;
+        double _minValue = 0.0;
+        double _maxValue = 1.0;
+
+        bool contains(Vec2 point) const;
+    };
+
+
+    struct TooltipData                  //dodao vedo
+    {
+        Vec2 _position;
+        std::vector<std::string> _lines;
+    };
+
     // Identifikatori povezuju nacrtana dugmad sa akcijama kontrolera
     enum Action
     {
@@ -65,7 +85,7 @@ namespace space
         Save,
         Load,
         Help,
-        ZoomIn,
+        ZoomIn,                 //-------------------
         ZoomOut,
         ClosePanel,
         Repair,
@@ -109,6 +129,7 @@ namespace space
     public:
         const std::vector<DrawCommand>& compose(const World& world, const ViewState& state);
         const std::vector<HitBox>& buttons() const;
+        const std::vector<SliderHitBox>& sliders() const;       //dodao vedad
         Vec2 worldToScreen(Vec2 point) const;
         Vec2 screenToWorld(Vec2 point) const;
         bool inViewport(Vec2 point) const;
@@ -119,6 +140,9 @@ namespace space
         // Lista naredbi odredjuje redoslijed crtanja a lista zona sluzi obradi misa
         std::vector<DrawCommand> _commands;
         std::vector<HitBox> _buttons;
+        std::vector<SliderHitBox> _sliders;                     //dodao vedo
+
+        TooltipData _tooltip;                                   //dodao vedo
 
         ViewState _view;
 
@@ -143,6 +167,7 @@ namespace space
         void polygon(const std::vector<Vec2>& points, std::uint32_t color);
         void text(double x, double y, const std::string& value, std::uint32_t color = colors::Text, int size = 13);
         void button(double x, double y, double width, const std::string& label, int action, bool active = false, bool enabled = true);
+        void slider(double x, double y, double width, double value, double minValue, double maxValue, bool enabled = true);  //dodao Vedo
         void gauge(double x, double y, double width, const std::string& label, double fraction, std::uint32_t color);
         void drawSpace(const World& world);
         void drawBody(const Body& body, int index);
@@ -151,5 +176,9 @@ namespace space
         void drawMarket(const World& world);
         void drawHelp();
         void drawConfirmation();
+        void setTooltip(Vec2 position, std::vector<std::string> lines);             //dodao vedo ovo
+        void drawTooltip();
+        //zad 1
+		void drawRadar(const World& world);
     };
 }

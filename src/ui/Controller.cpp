@@ -46,8 +46,11 @@ namespace space
             _accumulator = 0.0;
         }
 
-        // Kamera postepeno prati igraca umjesto trenutnog skoka na novu poziciju
-        _view._camera += (_world.player()._position - _view._camera) * (1.0 - std::exp(-std::min(elapsed, 0.15) * 8.0));
+        // Kamera prati igraca samo u lokalnom prikazu; sistemska mapa se pomjera misem.
+        if (!_view._map && !_draggingMap)
+        {
+            _view._camera += (_world.player()._position - _view._camera) * (1.0 - std::exp(-std::min(elapsed, 0.15) * 8.0));
+        }
     }
 
     // Logicke dimenzije nikad nisu manje od prostora potrebnog za interfejs
@@ -61,6 +64,8 @@ namespace space
     {
         _input = {};
         _held.fill(false);
+        _draggingMap = false;
+        _mapWasDragged = false;
     }
 
     // Gubitak fokusa zaustavlja igru i sprjecava zaglavljivanje komandi
@@ -160,7 +165,7 @@ namespace space
         case 'r':
             action(Tow);
             break;
-        case '+':
+        case '+':                               //ovo je cudno samo
         case '=':
             action(ZoomIn);
             break;
@@ -179,6 +184,56 @@ namespace space
         _view._mouse = position;
     }
 
+    void Controller::beginMapDrag(Vec2 position)
+    {
+        _view._mouse = position;
+
+        if (!_scene.inViewport(position))
+        {
+            click(position, false);
+            return;
+        }
+
+        _draggingMap = true;
+        _mapWasDragged = false;
+        _dragStartMouse = position;
+        _dragStartCamera = _view._camera;
+    }
+
+    void Controller::updateMapDrag(Vec2 position)
+    {
+        _view._mouse = position;
+
+        if (!_draggingMap)
+        {
+            return;
+        }
+
+        Vec2 mouseDelta = position - _dragStartMouse;
+        if (mouseDelta.length() > 3.0)
+        {
+            _mapWasDragged = true;
+        }
+
+        _view._camera = _dragStartCamera - mouseDelta / _scene.scale();
+    }
+
+    void Controller::endMapDrag()
+    {
+        if (!_draggingMap)
+        {
+            return;
+        }
+
+        if (!_mapWasDragged)
+        {
+            click(_dragStartMouse, false);
+        }
+
+        _draggingMap = false;
+        _mapWasDragged = false;
+    }
+
     // Obrada klika prvo provjerava dugmad pa tek onda objekte svijeta
     void Controller::click(Vec2 position, bool secondary)
     {
@@ -187,6 +242,16 @@ namespace space
         _scene.compose(_world, _view);
         if (!secondary)
         {
+
+            for (const auto& slider : _scene.sliders())                 //dodao vedo
+            {
+                if (slider.contains(position))
+                {
+                    setZoomFromSlider(position, slider);
+                    return;
+                }
+            }
+
             // Nakon akcije odmah izlazimo jer novo iscrtavanje moze promijeniti listu dugmadi
             for (const auto& button : _scene.buttons())
             {
@@ -250,6 +315,8 @@ namespace space
                 closest = range;
             }
         }
+
+
     }
 
     // Zajednicke akcije za dugmad i precice tastature
@@ -296,6 +363,7 @@ namespace space
             break;
         case Map:
             _view._map = !_view._map;
+            _view._camera = _view._map ? Vec2{} : _world.player()._position;
             break;
         case Pause:
             _view._paused = !_view._paused;
@@ -343,13 +411,15 @@ namespace space
         case Help:
             _view._help = !_view._help;
             break;
-        case ZoomIn:
-            _view._map = false;
-            _view._zoom = std::min(1.8, _view._zoom * 1.25);
+        case ZoomIn:                                        //dodao vedo
+            //_view._map = false;
+            //_view._zoom = std::min(1.8, _view._zoom * 1.25);
+            setZoomLevel(zoomLevel() + 1);
             break;
         case ZoomOut:
-            _view._map = false;
-            _view._zoom = std::max(0.12, _view._zoom / 1.25);
+            //_view._map = false;
+            //_view._zoom = std::max(0.12, _view._zoom / 1.25);
+            setZoomLevel(zoomLevel() - 1);
             break;
         case ClosePanel:
             _view._market = false;
@@ -416,4 +486,47 @@ namespace space
         _view._map = map;
         _view._market = market;
     }
+
+    int Controller::zoomLevel() const                   //dodao vedo
+    {
+        const double fraction = std::clamp(
+            (_view._zoom - MinZoom) / (MaxZoom - MinZoom),
+            0.0,
+            1.0);
+
+        return static_cast<int>(
+            std::lround(fraction * (ZoomPositionCount - 1)));
+    }
+
+    void Controller::setZoomLevel(int level)
+    {
+        level = std::clamp(level, 0, ZoomPositionCount - 1);
+
+        _view._map = false;
+        _view._zoom = MinZoom
+            + (MaxZoom - MinZoom)
+            * static_cast<double>(level)
+            / (ZoomPositionCount - 1);
+    }
+
+    void Controller::setZoomFromSlider(
+        Vec2 position,
+        const SliderHitBox& slider)
+    {
+        if (slider._size._x <= 0.0)
+        {
+            return;
+        }
+
+        const double fraction = std::clamp(
+            (position._x - slider._position._x) / slider._size._x,
+            0.0,
+            1.0);
+
+        const int level = static_cast<int>(
+            std::lround(fraction * (ZoomPositionCount - 1)));
+
+        setZoomLevel(level);
+    }
+
 }
