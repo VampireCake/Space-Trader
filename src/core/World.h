@@ -75,6 +75,7 @@ struct Ship
     double _dwell = 0.0;
     bool _thrusting = false;
     int _lastAttacker = -1;
+   
 };
 
 struct Shot
@@ -155,6 +156,7 @@ public:
     bool save(const std::string& path);
     bool load(const std::string& path);
     void message(const std::string& text);
+    
 
     const Ship& player() const;
     const std::vector<Body>& bodies() const;
@@ -176,6 +178,7 @@ public:
     int cargoCapacity() const;
     int level(int type) const;
     int upgradePrice(int type) const;
+    double remainingboost() const;
     double fuel() const;
     double time() const;
     double shieldMaximum() const;
@@ -194,6 +197,7 @@ public:
 
 private:
     Ship _player;
+    
     std::vector<Body> _bodies;
     std::vector<Ship> _ships;
     std::vector<Shot> _shots;
@@ -210,6 +214,9 @@ private:
     double _fuel = config::MaximumFuel;
     double _marketClock = 0.0;
     double _grace = config::StartingGrace;
+    double _remainingboost = config::BoostDuration; // DODATAK
+    double _boostcooldown = config::BoostCooldown; // DODATAK
+    double _lasttimeused = 0.0; // DODATAK
     int _credits = config::StartingCredits;
     int _dockedPort = 0;
     int _partner = -1;
@@ -242,5 +249,7 @@ private:
     void finishContract();
     void rebuildMarkets();
     bool readSave(const std::string& path);
+    void rechargeBoost(double delta);
+    
 };
 }

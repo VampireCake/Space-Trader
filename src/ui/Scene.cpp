@@ -58,7 +58,7 @@ namespace space
         _commands.push_back(std::move(command));
     }
 
-    // Dodavanje linije
+    // Dodavanje linije //------------------------------------------------------------
     void Scene::line(Vec2 first, Vec2 second, std::uint32_t color, double width)
     {
         DrawCommand command;
@@ -69,6 +69,7 @@ namespace space
         command._width = width;
         _commands.push_back(std::move(command));
     }
+    //---------------------------------------------------------------------------------
 
     // Dodavanje poligona opisanog nizom vrhova
     void Scene::polygon(const std::vector<Vec2>& points, std::uint32_t color)
@@ -130,7 +131,7 @@ namespace space
         }
     }
 
-    // Gauge koristi popunjeni dio proporcionalan vrijednosti
+    // Gauge koristi popunjeni dio proporcionalan vrijednosti //---------------------------------------------------------------
     void Scene::gauge(double x, double y, double width, const std::string& label, double fraction, std::uint32_t color)
     {
         fraction = std::clamp(fraction, 0.0, 1.0);
@@ -138,6 +139,7 @@ namespace space
         rectangle(x, y + 21, width, 4, colors::Button);
         rectangle(x, y + 21, width * fraction, 4, color);
     }
+    //---------------------------------------------------------------------------------------------------------------------------
 
     // Oduzimamo poziciju kamere zatim skaliramo i dodajemo centar ekrana
     Vec2 Scene::worldToScreen(Vec2 point) const
@@ -573,6 +575,8 @@ namespace space
         Vec2 rearCenter = point - forward * size * 0.35;
 
         polygon({ frontPoint, leftWing, rearCenter, rightWing }, color);
+
+
 
 
         // ------------------------------------------------------------

@@ -37,12 +37,16 @@ inline constexpr double TurnRate = 2.8;
 inline constexpr double SteeringTurnRate = 2.4;
 inline constexpr double FuelConsumption = 0.065;
 inline constexpr double BoostFuelConsumption = 0.9;
+inline constexpr double BoostDuration = 3; // DODATAK
+inline constexpr double BoostCooldown = 5; // DODATAK
+inline constexpr double RechargeRate = 2; // DODATAK
 inline constexpr double BrakeDrag = 3.8;
 inline constexpr double FlightDrag = 0.22;
 inline constexpr double ShieldRecharge = 4.0;
 inline constexpr double DockShieldRecharge = 12.0;
 inline constexpr double ShieldUpgrade = 30.0;
 inline constexpr int CargoUpgrade = 20;
+
 
 
 // planete, trgovina i dostave
