@@ -174,5 +174,7 @@ namespace space
         void drawConfirmation();
         void setTooltip(Vec2 position, std::vector<std::string> lines);             //dodao vedo ovo
         void drawTooltip();
+        //zad 1
+		void drawRadar(const World& world);
     };
 }
