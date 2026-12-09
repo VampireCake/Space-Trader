@@ -160,7 +160,7 @@ namespace space
         case 'r':
             action(Tow);
             break;
-        case '+':
+        case '+':                               //ovo je cudno samo
         case '=':
             action(ZoomIn);
             break;
@@ -187,6 +187,16 @@ namespace space
         _scene.compose(_world, _view);
         if (!secondary)
         {
+
+            for (const auto& slider : _scene.sliders())                 //dodao vedo
+            {
+                if (slider.contains(position))
+                {
+                    setZoomFromSlider(position, slider);
+                    return;
+                }
+            }
+
             // Nakon akcije odmah izlazimo jer novo iscrtavanje moze promijeniti listu dugmadi
             for (const auto& button : _scene.buttons())
             {
@@ -250,6 +260,8 @@ namespace space
                 closest = range;
             }
         }
+
+
     }
 
     // Zajednicke akcije za dugmad i precice tastature
@@ -343,13 +355,15 @@ namespace space
         case Help:
             _view._help = !_view._help;
             break;
-        case ZoomIn:
-            _view._map = false;
-            _view._zoom = std::min(1.8, _view._zoom * 1.25);
+        case ZoomIn:                                        //dodao vedo
+            //_view._map = false;
+            //_view._zoom = std::min(1.8, _view._zoom * 1.25);
+            setZoomLevel(zoomLevel() + 1);
             break;
         case ZoomOut:
-            _view._map = false;
-            _view._zoom = std::max(0.12, _view._zoom / 1.25);
+            //_view._map = false;
+            //_view._zoom = std::max(0.12, _view._zoom / 1.25);
+            setZoomLevel(zoomLevel() - 1);
             break;
         case ClosePanel:
             _view._market = false;
@@ -416,4 +430,47 @@ namespace space
         _view._map = map;
         _view._market = market;
     }
+
+    int Controller::zoomLevel() const                   //dodao vedo
+    {
+        const double fraction = std::clamp(
+            (_view._zoom - MinZoom) / (MaxZoom - MinZoom),
+            0.0,
+            1.0);
+
+        return static_cast<int>(
+            std::lround(fraction * (ZoomPositionCount - 1)));
+    }
+
+    void Controller::setZoomLevel(int level)
+    {
+        level = std::clamp(level, 0, ZoomPositionCount - 1);
+
+        _view._map = false;
+        _view._zoom = MinZoom
+            + (MaxZoom - MinZoom)
+            * static_cast<double>(level)
+            / (ZoomPositionCount - 1);
+    }
+
+    void Controller::setZoomFromSlider(
+        Vec2 position,
+        const SliderHitBox& slider)
+    {
+        if (slider._size._x <= 0.0)
+        {
+            return;
+        }
+
+        const double fraction = std::clamp(
+            (position._x - slider._position._x) / slider._size._x,
+            0.0,
+            1.0);
+
+        const int level = static_cast<int>(
+            std::lround(fraction * (ZoomPositionCount - 1)));
+
+        setZoomLevel(level);
+    }
+
 }
