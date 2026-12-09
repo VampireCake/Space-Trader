@@ -892,25 +892,40 @@ namespace space
             corners(point, size + 7.0, color);
 
             // Naziv odabranog broda
-			std::string label = ship._name + " " + std::to_string(int(distance(ship._position, _playerPosition))) + " u";
+            std::string label = ship._name + " " + std::to_string(int(distance(ship._position, _playerPosition))) + " u";
             text(point._x + size + 10.0, point._y - 18.0, label, color, 12);
-
+        }
+        if (!_view._map) {
             // Pozicija i dimenzije indikatora ostecenja broda
             constexpr double BarWidth = 44.0;
             constexpr double BarHeight = 3.0;
 
+            double hullMaximum = ship._faction == Faction::Pirate ? config::PirateHull : config::MaximumHull;
+
+            double shieldMaxiumum = config::NpcShield;
+            if (player) {
+                shieldMaxiumum = _shieldMaxium;
+            }
+            else if (ship._faction == Faction::Patrol) {
+                shieldMaxiumum = config::PatrolShield;
+            }
+
             double barX = point._x - BarWidth * 0.5;
-            double barY = point._y + size + 10.0;
+            double barYhull = point._y + size + 10.0;
+            double barYshield = barYhull + BarHeight + 2.0;
 
             // Popunjeni dio indikatora proporcionalan je stanju trupa
             double hullRatio = ship._hull / config::MaximumHull;
+            double shieldRatio = ship._shield / shieldMaxiumum;
             double filledWidth = BarWidth * hullRatio;
 
             // Pozadina indikatora
-            rectangle(barX, barY, BarWidth, BarHeight, colors::Button);
+            rectangle(barX, barYhull, BarWidth, BarHeight, colors::Button);
+            rectangle(barX, barYshield, BarWidth, BarHeight, colors::Button);
 
             // Popunjeni dio indikatora
-            rectangle(barX, barY, filledWidth, BarHeight, color);
+            rectangle(barX, barYhull, BarWidth * hullRatio, BarHeight, hullRatio < 0.3 ? colors::Red : colors::Green);
+            rectangle(barX, barYshield, BarWidth * shieldRatio, BarHeight, colors::Blue);
         }
     }
     void Scene::corners(Vec2 center, double half, std::uint32_t color) {

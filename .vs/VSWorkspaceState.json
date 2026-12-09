@@ -5,6 +5,6 @@
     "\\src\\core",
     "\\src\\ui"
   ],
-  "SelectedNode": "\\src\\core\\GameConfig.h",
+  "SelectedNode": "\\src\\ui\\Scene.cpp",
   "PreviewInSolutionExplorer": false
 }
