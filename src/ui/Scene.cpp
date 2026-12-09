@@ -41,6 +41,7 @@ namespace space
             && point._y <= _position._y + _size._y;
     }
 
+
     // Dodavanje ispunjenog pravougaonika u listu naredbi
     void Scene::rectangle(double x, double y, double width, double height, std::uint32_t color)
     {
@@ -97,6 +98,72 @@ namespace space
         command._color = color;
         command._fontSize = size;
         _commands.push_back(std::move(command));
+    }
+	//Iscrtavanje tooltipa uz planete
+    void Scene::setTooltip(Vec2 position, std::vector<std::string> lines)
+    {
+        _tooltip._position = position;
+        _tooltip._lines = std::move(lines);
+    }
+
+    void Scene::drawTooltip()
+    {
+        if (_tooltip._lines.empty()
+            || _view._help
+            || _view._market
+            || _view._confirmation != 0)
+        {
+            return;
+        }
+
+        constexpr double Padding = 8.0;
+        constexpr double LineHeight = 17.0;
+        constexpr double FontSize = 11.0;
+
+        std::size_t longestLine = 0;
+        for (const auto& line : _tooltip._lines)
+        {
+            longestLine = std::max(longestLine, line.size());
+        }
+
+        const double width = std::max(
+            120.0,
+            Padding * 2.0 + static_cast<double>(longestLine) * 7.0);
+
+        const double height =
+            Padding * 2.0 + static_cast<double>(_tooltip._lines.size()) * LineHeight;
+
+        double x = _tooltip._position._x + 16.0;
+        double y = _tooltip._position._y + 16.0;
+
+        if (x + width > _view._width - 8.0)
+        {
+            x = _tooltip._position._x - width - 16.0;
+        }
+
+        if (y + height > _view._height - FooterHeight)
+        {
+            y = _tooltip._position._y - height - 16.0;
+        }
+
+        x = std::clamp(x, 8.0, std::max(8.0, _view._width - width - 8.0));
+        y = std::clamp(
+            y,
+            FlightTop + 4.0,
+            std::max(FlightTop + 4.0, _view._height - FooterHeight - height - 4.0));
+
+        rectangle(x, y, width, height, colors::DarkPanel);
+        rectangle(x, y, width, 1.0, colors::Border);
+
+        for (std::size_t i = 0; i < _tooltip._lines.size(); ++i)
+        {
+            text(
+                x + Padding,
+                y + Padding + static_cast<double>(i) * LineHeight,
+                _tooltip._lines[i],
+                colors::Text,
+                static_cast<int>(FontSize));
+        }
     }
 
     // Dugme Canvasa se sastoji od grafike teksta i zone klika
@@ -228,6 +295,7 @@ namespace space
     const std::vector<DrawCommand>& Scene::compose(const World& world, const ViewState& state)
     {
         _sliders.clear();           //dodao vedo
+        _tooltip._lines.clear();    //dodao vedo
         _commands.clear();
         _buttons.clear();
         _view = state;
@@ -245,6 +313,9 @@ namespace space
         drawSpace(world);
         //zad 1
         drawRadar(world);
+
+        //Crtamo tooltips dodao vedo
+        drawTooltip();
 
         // Dok je panel otvoren osnovni interfejs se vidi ali dugmad nisu aktivna
         _buttonsEnabled = !state._market && !state._help && state._confirmation == 0;
@@ -548,6 +619,25 @@ namespace space
 
         circle(center, radius, body._color);
 
+        if (distance(_view._mouse, center) <= radius + 6.0)         //dodao vedad za hover planete
+        {
+            std::vector<std::string> lines;
+            lines.push_back(body._name);
+
+            if (body._port >= 0)
+            {
+                lines.push_back(
+                    std::string("Port: ") + World::portName(body._port));
+                lines.push_back("Safe zone");
+            }
+            else
+            {
+                lines.push_back("No port services");
+            }
+
+            setTooltip(_view._mouse, std::move(lines));
+        }
+
         if (index == 0)
         {
             text(center._x - 11, center._y + radius + 10, body._name, colors::Gold, 12);
@@ -634,6 +724,23 @@ namespace space
         else if (ship._faction == Faction::Merchant)
         {
             size = 16.0;
+        }
+
+        //dodao vedo hover za brod
+        if (distance(_view._mouse, point) <= size + 7.0)
+        {
+            const int hullPercent = static_cast<int>(std::round(
+                100.0 * ship._hull / config::MaximumHull));
+
+            std::vector<std::string> lines;
+            lines.push_back(ship._name);
+            lines.push_back(
+                std::string("Faction: ") + World::factionName(ship._faction));
+            lines.push_back("Hull: " + std::to_string(hullPercent) + "%");
+            lines.push_back(
+                "Shield: " + std::to_string(static_cast<int>(std::round(ship._shield))));
+
+            setTooltip(_view._mouse, std::move(lines));
         }
 
 
