@@ -18,6 +18,7 @@ namespace space
     {
         double right = _viewportWidth;
         double bottom = _view._height - FooterHeight;
+        double FuelLeft = world.fuel() / config::MaximumFuel;
         // ---------------- HEADER: title, buttons, credits -----------
         rectangle(0, 0, _view._width, HeaderHeight, colors::DarkPanel);
         rectangle(0, HeaderHeight - 1, _view._width, 1, colors::Orbit);
@@ -59,6 +60,13 @@ namespace space
         {
             text(_viewportWidth - 290, 93, "PAUSED", colors::Green, 13);                //promjenio Vedo
         }
+        if(FuelLeft < 0.10)
+        {
+            text(_viewportWidth - 210, 113, "CRITICAL FUEL", colors::Red, 13);
+		}else if(FuelLeft < 0.20)
+        {
+            text(_viewportWidth - 210, 113, "LOW FUEL", colors::Gold, 13);
+		}
         //button(_viewportWidth - 94, 87, 31, "+", ZoomIn);                   //------------
         //button(_viewportWidth - 55, 87, 31, "-", ZoomOut);
         text(_viewportWidth - 190, 96, "ZOOM", colors::Muted, 10);              //dodao Vedo
@@ -87,6 +95,7 @@ namespace space
         text(x, 231, "SPEED " + integer(world.player()._velocity.length()) + "  /  REP " + std::to_string(world.reputation()), colors::Muted, 11);
         line({ x, 257 }, { x + 256, 257 }, colors::Orbit);
         text(x, 274, "PORTS", colors::Muted, 11);
+        gauge(x,190, 119, "FUEL " + integer(100.0 * world.fuel() / config::MaximumFuel) + "%", world.fuel() / config::MaximumFuel, colors::Gold);
 
         // Svaka luka dobija vlastito dugme u kojem pise koliko je daleko
         for (int port = 0; port < PortCount; ++port)
@@ -294,15 +303,16 @@ namespace space
         text(x + 26, y + 22, "Captain's guide", colors::Text, 24);
         button(_viewportWidth - 133, y + 22, 72, "Close", ClosePanel);
         // Potpune upute za tastaturu i mis nalaze se samo u ovom vodicu
-        const char* controls[] = { "W / Up       Thrust forward", "A / D        Turn left / right (arrow keys also work)", "S / Down     Brake; lower relative speed below 100 to dock", "X + W        Boost: faster travel, higher fuel consumption", "Space / J    Fire forward; weapons disabled inside port safe zones", "Left click   Select a body or ship", "Right click  Set a waypoint; manual controls cancel nav assist", "F            Approach selected body; moving targets are tracked", "E            Dock / launch     H  Hail trader     G  Collect salvage", "M            System map        +/-  Zoom         B  Market / cargo", "P            Pause             K  Save            L  Load", "R            Rescue tow (confirmation required)" };
-        for (int i = 0; i < 12; ++i)
+        const char* controls[] = { "W / Up       Thrust forward", "A / D        Turn left / right (arrow keys also work)", "S / Down     Brake; lower relative speed below 100 to dock", "X + W        Boost: faster travel, higher fuel consumption", "Space / J    Fire forward; weapons disabled inside port safe zones", "Left click   Select a body or ship", "Right click  Set a waypoint; manual controls cancel nav assist", "F            Approach selected body; moving targets are tracked", "E            Dock / launch     H  Hail trader     G  Collect salvage", "M            System map        +/-  Zoom         B  Market / cargo", "P            Pause             K  Save            L  Load", "R            Rescue tow (confirmation required)", "; / :       Previous / next nearby ship",
+"< / >       Previous / next port" };           //dopunio niz vedo
+        for (int i = 0; i < 14; ++i)
         {
             text(x + 26, y + 101 + i * 27, controls[i], colors::LightGray, 12);
         }
 
-        text(x + 26, y + 449, "Cyan: traders   Gold: merchants   Red: pirates   Violet: patrols", colors::Green, 12);
-        text(x + 26, y + 480, "Earn " + std::to_string(config::VictoryCredits) + " credits through trading, deliveries and pirate bounties.", colors::Gold, 12);
-        text(x + 26, y + 506, "Use the tactical map to route around pirate sensor circles.", colors::Muted, 12);
+        text(x + 26, y + 479, "Cyan: traders   Gold: merchants   Red: pirates   Violet: patrols", colors::Green, 12);
+        text(x + 26, y + 510, "Earn " + std::to_string(config::VictoryCredits) + " credits through trading, deliveries and pirate bounties.", colors::Gold, 12);
+        text(x + 26, y + 536, "Use the tactical map to route around pirate sensor circles.", colors::Muted, 12);
     }
 
     // Panel zahtijeva potvrdu prije zapocinjanja nove igre ili spasavanja

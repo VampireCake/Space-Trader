@@ -85,7 +85,7 @@ namespace space
         Save,
         Load,
         Help,
-        ZoomIn,                 //-------------------
+        ZoomIn,                 
         ZoomOut,
         ClosePanel,
         Repair,
@@ -100,6 +100,10 @@ namespace space
         QuantityOne,
         QuantityFive,
         QuantityTen,
+        PreviousShip,               //dodao vedad (jako je vazno da bude zadnje prije zadanih vrijednosti da se ne poremeti ako se enum koristio po broju (to ne treba raditi))
+        NextShip,
+        PreviousPort,
+        NextPort,
         BuyBase = 100,
         SellBase = 110,
         UpgradeBase = 120,
@@ -156,6 +160,10 @@ namespace space
         // Origin je centar ekrana a camera je tacka svijeta koja se u njemu prikazuje
         Vec2 _origin;
         Vec2 _camera;
+
+		Vec2 _playerPosition;
+		double _shieldMaxium = 1.0;
+        void corners(Vec2 center, double half, std::uint32_t color);
 
 
         // Modalni panel privremeno blokira dugmad osnovnog interfejsa

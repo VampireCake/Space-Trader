@@ -318,6 +318,9 @@ namespace space
         _commands.clear();
         _buttons.clear();
         _view = state;
+        
+		_playerPosition = world.player()._position;
+		_shieldMaxium = world.player()._shield;
 
         // Od ukupne sirine oduzimamo desni panel i racunamo centar prostora leta
         _viewportWidth = state._width - SidebarWidth;
@@ -668,7 +671,7 @@ namespace space
         bool selected = index == _view._selectedBody;
         if (selected)
         {
-            circle(center, radius + 9.0, colors::Green, false, 1.2);
+            corners(center, radius + 9.0, colors::Green);
         }
 
         if (body._port >= 0)
@@ -689,7 +692,13 @@ namespace space
             {
                 labelColor = colors::LightGray;
             }
-            text(center._x + radius + 13.0, labelY, body._name, labelColor, _view._map ? 11 : 12);
+
+			std::string label = body._name;
+            if (selected) {
+                label += " " + std::to_string(int(distance(body._position, _playerPosition))) + " u";
+            }
+
+            text(center._x + radius + 13.0, labelY, label, labelColor, _view._map ? 11 : 12);
             if (body._port >= 0 && !_view._map)
             {
                 text(center._x + radius + 13.0, labelY + 18.0, "PORT / SAFE ZONE", colors::Muted, 10);
@@ -898,28 +907,55 @@ namespace space
         else if (ship._id == _view._selectedShip)
         {
             // Krug oko odabranog broda
-            circle(point, size + 7.0, color, false);
+            corners(point, size + 7.0, color);
 
             // Naziv odabranog broda
-            text(point._x + size + 10.0, point._y - 18.0, ship._name, color, 12);
-
+            std::string label = ship._name + " " + std::to_string(int(distance(ship._position, _playerPosition))) + " u";
+            text(point._x + size + 10.0, point._y - 18.0, label, color, 12);
+        }
+        if (!_view._map) {
             // Pozicija i dimenzije indikatora ostecenja broda
             constexpr double BarWidth = 44.0;
             constexpr double BarHeight = 3.0;
 
+            double hullMaximum = ship._faction == Faction::Pirate ? config::PirateHull : config::MaximumHull;
+
+            double shieldMaxiumum = config::NpcShield;
+            if (player) {
+                shieldMaxiumum = _shieldMaxium;
+            }
+            else if (ship._faction == Faction::Patrol) {
+                shieldMaxiumum = config::PatrolShield;
+            }
+
             double barX = point._x - BarWidth * 0.5;
-            double barY = point._y + size + 10.0;
+            double barYhull = point._y + size + 10.0;
+            double barYshield = barYhull + BarHeight + 2.0;
 
             // Popunjeni dio indikatora proporcionalan je stanju trupa
             double hullRatio = ship._hull / config::MaximumHull;
+            double shieldRatio = ship._shield / shieldMaxiumum;
             double filledWidth = BarWidth * hullRatio;
 
             // Pozadina indikatora
-            rectangle(barX, barY, BarWidth, BarHeight, colors::Button);
+            rectangle(barX, barYhull, BarWidth, BarHeight, colors::Button);
+            rectangle(barX, barYshield, BarWidth, BarHeight, colors::Button);
 
             // Popunjeni dio indikatora
-            rectangle(barX, barY, filledWidth, BarHeight, color);
+            rectangle(barX, barYhull, BarWidth * hullRatio, BarHeight, hullRatio < 0.3 ? colors::Red : colors::Green);
+            rectangle(barX, barYshield, BarWidth * shieldRatio, BarHeight, colors::Blue);
         }
     }
-
+    void Scene::corners(Vec2 center, double half, std::uint32_t color) {
+        constexpr double Lenght = 6.0;
+        for(double x : {-1.0, 1.0}) {
+            for(double y : {-1.0, 1.0}) {
+                Vec2 start = center + Vec2{x * half, y * half};
+                Vec2 end = start + Vec2{-x * Lenght, 0};
+                line(start, end, color, 1.5);
+                end = start + Vec2{0, -y * Lenght};
+                line(start, end, color, 1.5);
+            }
+        }
+    }
 }
