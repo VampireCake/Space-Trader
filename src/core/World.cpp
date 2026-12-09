@@ -86,6 +86,9 @@ void World::reset(std::uint32_t seed)
     _fuel = config::MaximumFuel;
     _marketClock = 0.0;
     _grace = config::StartingGrace;
+    _remainingboost = config::BoostDuration; // DODATAK
+    _boostcooldown = config::BoostCooldown; // DODATAK
+    _lasttimeused = 0.0; // DODATAK
     _credits = config::StartingCredits;
     _dockedPort = 0;
     _partner = -1;
@@ -172,6 +175,7 @@ void World::createSystem()
     add("Triton", 21, 133, 14, 1.7, -260, colors::LightCyan);
     add("Kepler Haven", 0, 3920, 20, 0.15, 4100, colors::Green, 4);
 }
+
 
 // Racunanje polozaja i brzine tijela prema vremenu simulacije
 void World::updateOrbits()
@@ -312,6 +316,16 @@ void World::steer(Ship& ship, Vec2 destination, double speed, double delta)
     ship._thrusting = difference.length() > 35.0;
 }
 
+double World::remainingboost() const { // DODATAK
+return _remainingboost;
+}
+
+
+//------------- Punjenje Boosta ---------------
+void World:: rechargeBoost(double delta) {
+    if (time() - _lasttimeused >= _boostcooldown)
+        _remainingboost = std::clamp(_remainingboost + config::RechargeRate * delta, 0.0, config::BoostDuration);
+}
 // Azurira stanje, kretanje i akcije igraca
 // delta jr vrijeme proteklo od prethodnog koraka simulacije
 void World::updatePlayer(double delta, const Input& input)
@@ -361,6 +375,9 @@ void World::updatePlayer(double delta, const Input& input)
 
         _player._shield = std::min(shieldMaximum(), rechargedShield);
 
+        rechargeBoost(delta);
+       
+
         return;
     }
 
@@ -375,14 +392,20 @@ void World::updatePlayer(double delta, const Input& input)
         cancelCourse();
     }
 
-    double topSpeed = config::BaseSpeed + config::SpeedUpgrade * _levels[0];
+    double topSpeed = config::BaseSpeed + config::SpeedUpgrade * _levels[0
+    ];
 
-    bool boosting = input._boost && _fuel > 0.0 && input._thrust;
+    bool boosting = input._boost && _fuel > 0.0 && input._thrust && _remainingboost > 0;
+
 
     if (boosting)
     {
+        _lasttimeused = time();
         topSpeed *= config::BoostSpeedMultiplier;
+        _remainingboost = std::clamp(_remainingboost - delta, 0.0, config::BoostDuration);
     }
+
+    rechargeBoost(delta);
 
 
     // ------------------------------------------------------------

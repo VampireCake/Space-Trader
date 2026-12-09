@@ -66,7 +66,7 @@ namespace space
         _commands.push_back(std::move(command));
     }
 
-    // Dodavanje linije
+    // Dodavanje linije //------------------------------------------------------------
     void Scene::line(Vec2 first, Vec2 second, std::uint32_t color, double width)
     {
         DrawCommand command;
@@ -77,6 +77,7 @@ namespace space
         command._width = width;
         _commands.push_back(std::move(command));
     }
+    //---------------------------------------------------------------------------------
 
     // Dodavanje poligona opisanog nizom vrhova
     void Scene::polygon(const std::vector<Vec2>& points, std::uint32_t color)
@@ -204,6 +205,7 @@ namespace space
         }
     }
 
+    // Gauge koristi popunjeni dio proporcionalan vrijednosti //---------------------------------------------------------------
     void Scene::slider(double x, double y, double width, double value, double minValue, double maxValue, bool enabled){ //dodao Vedo
     
         if (maxValue <= minValue)
@@ -260,6 +262,7 @@ namespace space
         rectangle(x, y + 21, width, 4, colors::Button);
         rectangle(x, y + 21, width * fraction, 4, color);
     }
+    //---------------------------------------------------------------------------------------------------------------------------
 
     // Oduzimamo poziciju kamere zatim skaliramo i dodajemo centar ekrana
     Vec2 Scene::worldToScreen(Vec2 point) const
@@ -814,6 +817,8 @@ namespace space
         Vec2 rearCenter = point - forward * size * 0.35;
 
         polygon({ frontPoint, leftWing, rearCenter, rightWing }, color);
+
+
 
 
         // ------------------------------------------------------------

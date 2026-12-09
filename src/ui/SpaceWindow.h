@@ -21,7 +21,7 @@ public:
         setTitle("Space Trader V4");
         _canvas = std::make_unique<SpaceCanvas>();
         setCentralView(_canvas.get());
-        enableFocusEvents();
+        enableFocusEvents(); 
     }
 
     ~SpaceWindow() override
