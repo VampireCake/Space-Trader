@@ -99,16 +99,7 @@ namespace space
         double y = 500;
         if (_view._selectedShip >= 0)
         {
-            for (const auto& ship : world.ships())
-            {
-                if (ship._id == _view._selectedShip)
-                {
-                    text(x, y, ship._name, colors::Text, 15);
-                    text(x, y + 24, World::factionName(ship._faction), colors::Muted, 11);
-                    text(x, y + 43, "RANGE " + integer(distance(ship._position, world.player()._position)) + " u", colors::Muted, 11);
-                    break;
-                }
-            }
+            drawShipInfo(world);
         }
         else if (_view._selectedBody >= 0)
         {
@@ -318,4 +309,28 @@ namespace space
         button(x + 24, y + 128, 130, "Confirm", _view._confirmation == Tow ? ConfirmTow : ConfirmNew);
         button(x + 166, y + 128, 100, "Cancel", Cancel);
     }
+
+    void Scene::drawShipInfo(const World& world) {
+        for (const auto& ship : world.ships()) {
+            if (ship._id != _view._selectedShip) {
+                continue; 
+            }
+            double width = 270; 
+            double height = 130; 
+            double x = 24; 
+            double y = _view._height - FooterHeight - height - 16; 
+
+            rectangle(x, y, width, height, colors::Panel); 
+            rectangle(x, y, 3, height, colors::Green); 
+
+            text(x + 16, y + 12, ship._name, colors::Text, 15);
+            text(x + 16, y + 36, World::factionName(ship._faction), colors::Muted, 11);
+            text(x + 16, y + 56, "SPEED " + integer(ship._velocity.length()) + " / RANGE " + integer(distance(ship._position, world.player()._position)) + " u", colors::Muted, 11);
+            gauge(x + 16, y + 84, 112, "HULL " + integer(100.0 * ship._hull / config::MaximumHull) + "%", ship._hull / config::MaximumHull, ship._hull < 30 ? colors::Red : colors::Green);
+            gauge(x + 142, y + 84, 112, "SHIELD " + integer(ship._shield), std::min(1.0, ship._shield / config::BaseShield), colors::Violet);
+            break;
+
+        }
+    }
+
 }
