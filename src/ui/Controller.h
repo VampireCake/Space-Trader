@@ -40,9 +40,5 @@ namespace space
         double _accumulator = 0.0;
 
         bool flightBlocked() const;
-		int zoomLevel() const;                  //dodao vedo
-        void setZoomLevel(int level);
-        void setZoomFromSlider(Vec2 position, const SliderHitBox& slider);
-
     };
 }

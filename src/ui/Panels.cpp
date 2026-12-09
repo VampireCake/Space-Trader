@@ -54,12 +54,10 @@ namespace space
         }
         if (_view._paused)
         {
-            text(_viewportWidth - 290, 93, "PAUSED", colors::Green, 13);                //promjenio Vedo
+            text(_viewportWidth - 210, 93, "PAUSED", colors::Green, 13);
         }
-        //button(_viewportWidth - 94, 87, 31, "+", ZoomIn);                   //------------
-        //button(_viewportWidth - 55, 87, 31, "-", ZoomOut);
-        text(_viewportWidth - 190, 96, "ZOOM", colors::Muted, 10);              //dodao Vedo
-        slider(_viewportWidth - 145, 87, 125, _view._zoom, MinZoom, MaxZoom);
+        button(_viewportWidth - 94, 87, 31, "+", ZoomIn);
+        button(_viewportWidth - 55, 87, 31, "-", ZoomOut);
 
         // Desni panel je odvojen od svijeta i prikazuje stanje broda i dostupne akcije
         rectangle(right, HeaderHeight, SidebarWidth, _view._height - HeaderHeight, colors::Panel);
@@ -81,6 +79,7 @@ namespace space
         gauge(x, 190, 119, "FUEL " + integer(100.0 * world.fuel() / config::MaximumFuel) + "%", world.fuel() / config::MaximumFuel, colors::Gold);
         gauge(x + 137, 190, 119, "CARGO " + std::to_string(world.cargoUsed()) + "/" + std::to_string(world.cargoCapacity()), static_cast<double>(world.cargoUsed()) / world.cargoCapacity(), colors::Green);
         text(x, 231, "SPEED " + integer(world.player()._velocity.length()) + "  /  REP " + std::to_string(world.reputation()), colors::Muted, 11);
+        drawSpeedometer(world.player()._velocity.length());
         line({ x, 257 }, { x + 256, 257 }, colors::Orbit);
         text(x, 274, "PORTS", colors::Muted, 11);
 
@@ -195,6 +194,38 @@ namespace space
             text(65, _view._height / 2 - 40, "CAPTAIN DISABLED", colors::Red, 22);
             text(65, _view._height / 2 - 2, "R calls a rescue tug. Cargo is lost; " + std::to_string(100 / config::RescueCreditDivisor) + "% of credits pays the recovery fee.", colors::LightGray, 12);
         }
+    }
+
+
+    void Scene::drawSpeedometer(double speed)//Din
+    {
+		const double radius = 128;
+        double edge_of_the_track = _view._height - FooterHeight;
+        double x = radius + 16;
+        double y = edge_of_the_track - radius - 16;
+        text(x, y - radius - 20, "SPEEDOMETER", colors::White, 11, true);
+		arc(x, y , radius, 150, 390, colors::Button, false, 4.0);
+        for (int i = 0; i <= 30; i++) {
+			bool major_tick = i % 5 == 0;
+			double fraction = static_cast<double>(i) / 30.0;
+			double angle = (150.0 + fraction * 240.0)*Pi / 180.0;
+			double outer_radius = 122.0;
+			double inner_radius = major_tick ? 100.0 : 114.0;
+
+			const Vec2 inner = { x + inner_radius * std::cos(angle), y + inner_radius * std::sin(angle) };
+			const Vec2 outer = { x + outer_radius * std::cos(angle), y + outer_radius * std::sin(angle) };
+
+            line(inner, outer, colors::Button, major_tick ? 2.5 : 1.0);
+            if(major_tick)
+            {
+                text(x+82.0*std::cos(angle), y+82.0*std::sin(angle), std::to_string(i * 20), colors::White, 9, true);
+            }
+        }
+		double fraction = std::clamp(speed  / 600, 0.0, 1.0);
+		double needle_angle = 150.0 + fraction * 240.0;
+		double needlelength = 95.0;
+        line({ x, y }, { x + needlelength * std::cos(needle_angle * Pi / 180.0), y + needlelength * std::sin(needle_angle * Pi / 180.0) }, colors::White, 2.0);
+        circle({ x, y }, 5, colors::White, true, 0.0);
     }
 
     void Scene::drawMarket(const World& world)

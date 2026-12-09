@@ -33,13 +33,6 @@ namespace space
     {
         return point._x >= _position._x && point._x <= _position._x + _size._x && point._y >= _position._y && point._y <= _position._y + _size._y;
     }
-    bool SliderHitBox::contains(Vec2 point) const               //dodao vedo
-    {
-            return point._x >= _position._x
-            && point._x <= _position._x + _size._x
-            && point._y >= _position._y
-            && point._y <= _position._y + _size._y;
-    }
 
     // Dodavanje ispunjenog pravougaonika u listu naredbi
     void Scene::rectangle(double x, double y, double width, double height, std::uint32_t color)
@@ -88,7 +81,7 @@ namespace space
     }
 
     // Dodavanje teksta sa pozicijom bojom i velicinom fonta
-    void Scene::text(double x, double y, const std::string& value, std::uint32_t color, int size)
+    void Scene::text(double x, double y, const std::string& value, std::uint32_t color, int size, bool centered)//Din
     {
         DrawCommand command;
         command._kind = Primitive::Text;
@@ -96,8 +89,22 @@ namespace space
         command._text = value;
         command._color = color;
         command._fontSize = size;
+        command._centeredText = centered;
         _commands.push_back(std::move(command));
     }
+
+	void Scene::arc(double x, double y, double radius, double startAngle, double endAngle, std::uint32_t color, bool filled, double width)//Din
+	{
+		DrawCommand command;
+		command._kind = Primitive::Arc;
+		command._position = { x, y };
+		command._radius = radius;
+		command._color = color;
+		command._filled = filled;
+		command._width = width;
+		command._extent = { startAngle, endAngle };
+		_commands.push_back(std::move(command));
+	}
 
     // Dugme Canvasa se sastoji od grafike teksta i zone klika
     void Scene::button(double x, double y, double width, const std::string& label, int action, bool active, bool enabled)
@@ -137,54 +144,6 @@ namespace space
         }
     }
 
-    void Scene::slider(double x, double y, double width, double value, double minValue, double maxValue, bool enabled){ //dodao Vedo
-    
-        if (maxValue <= minValue)
-        {
-            return;
-        }
-
-        enabled = enabled && _buttonsEnabled;
-
-        const double trackX = x + 8.0;
-        const double trackWidth = std::max(1.0, width - 16.0);
-        const double trackY = y + 15.0;
-
-        SliderHitBox box{
-            { trackX, y + 5.0 },
-            { trackWidth, 20.0 },
-            minValue,
-            maxValue
-        };
-
-        const double fraction = std::clamp(
-            (value - minValue) / (maxValue - minValue),
-            0.0,
-            1.0);
-
-        const double thumbX = trackX + fraction * trackWidth;
-        const bool hovered = box.contains(_view._mouse);
-
-        line({ trackX, trackY },
-            { trackX + trackWidth, trackY },
-            enabled ? colors::Border : colors::DarkButton,
-            4.0);
-
-        line({ trackX, trackY },
-            { thumbX, trackY },
-            enabled ? colors::Green : colors::Muted,
-            4.0);
-
-        circle({ thumbX, trackY },
-            hovered ? 8.0 : 7.0,
-            enabled ? (hovered ? colors::Hover : colors::Green) : colors::Muted);
-
-        if (enabled)
-        {
-            _sliders.push_back(box);
-        }
-    }
-
     // Gauge koristi popunjeni dio proporcionalan vrijednosti
     void Scene::gauge(double x, double y, double width, const std::string& label, double fraction, std::uint32_t color)
     {
@@ -220,14 +179,10 @@ namespace space
     {
         return _buttons;
     }
-    const std::vector<SliderHitBox>& Scene::sliders() const {           //dodao Vedo
-        return _sliders;
-    }
 
 // Pravljenje scene
     const std::vector<DrawCommand>& Scene::compose(const World& world, const ViewState& state)
     {
-        _sliders.clear();           //dodao vedo
         _commands.clear();
         _buttons.clear();
         _view = state;
@@ -238,7 +193,7 @@ namespace space
 
         // Mapa prikazuje cijeli sistem dok lokalni prikaz prati kameru igraca
         _scale = state._map ? std::min(_viewportWidth / 11900.0, (state._height - FlightTop - FooterHeight - 52.0) / 11900.0) : state._zoom;
-        _camera = state._map ? Vec2{} : state._camera;              //-----------------
+        _camera = state._map ? Vec2{} : state._camera;
 
         // Redoslijed je vazan jer kasnije naredbe prekrivaju ranije
         rectangle(0, 0, state._width, state._height, colors::Background);
@@ -348,6 +303,7 @@ namespace space
             if (inViewport(point))
             {
                 // Svaki projektil je jedna linija obojena prema vlasniku
+               
                 double length = 13.0;
                 double width = 2.2;
                 std::uint32_t color = colors::Cyan;
@@ -356,6 +312,13 @@ namespace space
                     length = 23.0;
                     width = 2.0;
                     color = colors::Gold;
+                    if (shot._weapon == WeaponType::Spread)
+                    {
+                        // Posebna obrada za spread projektile
+                        length = 30.0;
+                        width = 5.0;
+                        color = colors::Violet;
+                    }
                 }
                 else if (shot._faction == Faction::Pirate)
                 {

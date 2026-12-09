@@ -182,10 +182,39 @@ void SpaceCanvas::paint(const DrawCommand& command)
         break;
     }
 
-    case Primitive::Text:
+	case Primitive::Text://Din-editovano
         // Tekst se crta na zadanoj poziciji koristeci odgovarajuci font
-        gui::DrawableString::draw(command._text.c_str(), command._text.size(), point, font(command._fontSize), native);
+    {
+        const gui::Font* textFont = font(command._fontSize);
+        gui::Point textPoint = point;
+
+        if (command._centeredText)
+        {
+            gui::Size textSize;
+            textFont->measureString(command._text.c_str(),
+                command._text.size(), textSize);
+            textPoint.x -= textSize.width / 2.0;
+        }
+
+        gui::DrawableString::draw(command._text.c_str(), command._text.size(),
+            textPoint, textFont, native);
         break;
+    }
+
+    case Primitive::Arc://Din
+    {
+		gui::Shape shape;//Crtanje luka moze biti ispunjeno bojom ili nacrtano samo kao kontura
+        shape.createArc(gui::Circle(point, command._radius), static_cast<float>(command._extent._x), static_cast<float>(command._extent._y), static_cast<td::BYTE>(command._width));
+        if (command._filled)
+        {
+            shape.drawWire(native);
+        }
+        else
+        {
+            shape.drawWire(native);
+        }
+        break;
+    }
     }
 }
 

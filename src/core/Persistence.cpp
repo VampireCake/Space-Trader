@@ -21,16 +21,16 @@ namespace space
 
     void writeShip(std::ostream& stream, const Ship& ship)
     {
-        stream << ship._id << ' ' << std::quoted(ship._name) << ' ' << static_cast<int>(ship._faction) << ' ' << ship._position._x << ' ' << ship._position._y << ' ' << ship._velocity._x << ' ' << ship._velocity._y << ' ' << ship._heading << ' ' << ship._hull << ' ' << ship._shield << ' ' << ship._cooldown << ' ' << ship._respawn << ' ' << ship._hitTime << ' ' << ship._destination << ' ' << ship._targetId << ' ' << ship._dwell << ' ' << ship._lastAttacker << '\n';
+        stream << ship._id << ' ' << std::quoted(ship._name) << ' ' << static_cast<int>(ship._faction) << ' ' << ship._position._x << ' ' << ship._position._y << ' ' << ship._velocity._x << ' ' << ship._velocity._y << ' ' << ship._heading << ' ' << ship._hull << ' ' << ship._shield << ' ' << ship._cooldown << ' '<< ship._spreadCooldown << ' ' << ship._respawn << ' ' << ship._hitTime << ' ' << ship._destination << ' ' << ship._targetId << ' ' << ship._dwell << ' ' << ship._lastAttacker << '\n';
     }
 
     // load broda i provjera procitanih vrijednosti
     bool readShip(std::istream& stream, Ship& ship, int version)
     {
         int faction = 0;
-        stream >> ship._id >> std::quoted(ship._name) >> faction >> ship._position._x >> ship._position._y >> ship._velocity._x >> ship._velocity._y >> ship._heading >> ship._hull >> ship._shield >> ship._cooldown >> ship._respawn >> ship._hitTime >> ship._destination >> ship._targetId >> ship._dwell >> ship._lastAttacker;
+        stream >> ship._id >> std::quoted(ship._name) >> faction >> ship._position._x >> ship._position._y >> ship._velocity._x >> ship._velocity._y >> ship._heading >> ship._hull >> ship._shield >> ship._cooldown >> ship._spreadCooldown >> ship._respawn >> ship._hitTime >> ship._destination >> ship._targetId >> ship._dwell >> ship._lastAttacker;
 
-        if (!stream || faction < 0 || faction > 4 || ship._name.size() > 80 || !validVector(ship._position, 7000) || !validVector(ship._velocity, 2000) || !bounded(ship._heading, -100, 100) || !bounded(ship._hull, 0, config::MaximumHull) || !bounded(ship._shield, 0, std::max(config::BaseShield + config::MaxUpgradeLevel * config::ShieldUpgrade, config::PatrolShield)) || !bounded(ship._cooldown, 0, 2) || !bounded(ship._respawn, -1, 100) || !bounded(ship._hitTime, 0, config::HitCooldown) || ship._destination < 0 || ship._destination >= PortCount || ship._targetId < -1 || ship._targetId > config::NpcCount || !bounded(ship._dwell, 0, 5) || ship._lastAttacker < -1 || ship._lastAttacker > config::NpcCount)
+        if (!stream || faction < 0 || faction > 4 || ship._name.size() > 80 || !validVector(ship._position, 7000) || !validVector(ship._velocity, 2000) || !bounded(ship._heading, -100, 100) || !bounded(ship._hull, 0, config::MaximumHull) || !bounded(ship._shield, 0, std::max(config::BaseShield + config::MaxUpgradeLevel * config::ShieldUpgrade, config::PatrolShield)) || !bounded(ship._cooldown, 0, 2) || !bounded(ship._spreadCooldown, 0, config::PlayerSpreadFireCooldown) || !bounded(ship._respawn, -1, 100) || !bounded(ship._hitTime, 0, config::HitCooldown) || ship._destination < 0 || ship._destination >= PortCount || ship._targetId < -1 || ship._targetId > config::NpcCount || !bounded(ship._dwell, 0, 5) || ship._lastAttacker < -1 || ship._lastAttacker > config::NpcCount)//Din-editovano
         {
             return false;
         }
@@ -39,7 +39,9 @@ namespace space
         {
             ship._dwell = 0.0;
         }
-
+        if (version == 5) {
+			ship._dwell = 0.0;
+        }
         ship._faction = static_cast<Faction>(faction);
         return true;
     }
@@ -66,7 +68,7 @@ namespace space
         temporary += ".tmp";
         std::ofstream stream(temporary, std::ios::trunc);
         stream << std::setprecision(std::numeric_limits<double>::max_digits10);
-        stream << "SPACE_TRADER_CANVAS 5\n";
+        stream << "SPACE_TRADER_CANVAS 6\n";//Din
         stream << _random << ' ' << _time << ' ' << _fuel << ' ' << _marketClock << ' ' << _grace << ' ' << _credits << ' ' << _dockedPort << ' ' << _partner << ' ' << _reputation << ' ' << _kills << ' ' << _won << '\n';
         stream << _autopilot << ' ' << _course._x << ' ' << _course._y << ' ' << _courseBody << '\n';
         writeShip(stream, _player);
@@ -101,7 +103,7 @@ namespace space
         stream << _shots.size() << '\n';
         for (const auto& shot : _shots)
         {
-            stream << shot._position._x << ' ' << shot._position._y << ' ' << shot._velocity._x << ' ' << shot._velocity._y << ' ' << shot._life << ' ' << shot._owner << ' ' << static_cast<int>(shot._faction) << ' ' << shot._damage << '\n';
+            stream << shot._position._x << ' ' << shot._position._y << ' ' << shot._velocity._x << ' ' << shot._velocity._y << ' ' << shot._life << ' ' << shot._owner << ' ' << static_cast<int>(shot._faction) << ' ' << shot._damage << ' ' << static_cast<int>(shot._weapon) << '\n';
         }
 
         stream << _salvage.size() << '\n';
@@ -172,7 +174,7 @@ namespace space
         std::string magic;
         int version = 0;
         stream >> magic >> version;
-        if (magic != "SPACE_TRADER_CANVAS" || (version != 4 && version != 5))
+        if (magic != "SPACE_TRADER_CANVAS" || (version != 4 && version != 5 && version != 6))//Din
         {
             return false;
         }
@@ -267,16 +269,18 @@ namespace space
         }
 
         _shots.resize(count);
-        for (auto& shot : _shots)
+        for (auto& shot : _shots)//Din
         {
             int faction = 0;
-            stream >> shot._position._x >> shot._position._y >> shot._velocity._x >> shot._velocity._y >> shot._life >> shot._owner >> faction >> shot._damage;
-            if (!stream || !validVector(shot._position, 8500) || !validVector(shot._velocity, 2000) || !bounded(shot._life, 0, config::ProjectileLifetime) || shot._owner < 0 || shot._owner > config::NpcCount || faction < 0 || faction > 4 || !bounded(shot._damage, 0, std::max(40.0, config::PlayerDamage + config::MaxUpgradeLevel * config::DamageUpgrade)))
+            int weapon = 0;
+            stream >> shot._position._x >> shot._position._y >> shot._velocity._x >> shot._velocity._y >> shot._life >> shot._owner >> faction >> shot._damage >> weapon;
+            if (!stream || !validVector(shot._position, 8500) || !validVector(shot._velocity, 2000) || !bounded(shot._life, 0, config::ProjectileLifetime) || shot._owner < 0 || shot._owner > config::NpcCount || faction < 0 || faction > 4 || !bounded(shot._damage, 0, std::max(40.0, config::PlayerDamage + config::MaxUpgradeLevel * config::DamageUpgrade)) || weapon < 0 || weapon > 2)
             {
                 return false;
             }
 
             shot._faction = static_cast<Faction>(faction);
+            shot._weapon = static_cast<WeaponType>(weapon);
         }
 
         stream >> count;

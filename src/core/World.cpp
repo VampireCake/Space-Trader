@@ -329,6 +329,8 @@ void World::updatePlayer(double delta, const Input& input)
 
     _player._cooldown = std::max(0.0, _player._cooldown - delta);
 
+	_player._spreadCooldown = std::max(0.0, _player._spreadCooldown - delta);//Din
+
     _player._hitTime = std::max(0.0, _player._hitTime - delta);
 
     _player._thrusting = false;
@@ -629,6 +631,12 @@ void World::updatePlayer(double delta, const Input& input)
     {
         fire(_player);
     }
+
+    if (input._spreadFire && !inSafeZone(_player._position) && _player._spreadCooldown <= 0.0)
+    {
+        spreadFire(_player);
+        _player._spreadCooldown = config::PlayerSpreadFireCooldown;
+    }
 }
 
 // Provjera da li je pozicija unutar zastitne zone planete
@@ -738,6 +746,30 @@ void World::fire(Ship& ship)
 
     _shots.push_back(shot);
     ship._cooldown = ship._id == 0 ? config::PlayerFireCooldown : config::NpcFireCooldown;
+}
+
+void World::spreadFire(Ship& ship)//Din
+{
+	if (ship._cooldown > 0.0 || ship._hull <= 0.0 || _shots.size() >= config::MaxProjectiles)
+	{
+		return;
+	}
+	double spreadAngle = Pi / 12.0; // 15 degrees
+	int numProjectiles = 3;
+	for (int i = 0; i < numProjectiles; ++i)
+	{
+		double angleOffset = spreadAngle * (static_cast<double>(i) / (numProjectiles - 1) - 0.5);
+		Shot shot;
+		shot._position = ship._position + direction(ship._heading + angleOffset) * 20.0;
+		shot._velocity = direction(ship._heading + angleOffset) * config::ProjectileSpeed + ship._velocity;
+		shot._life = config::ProjectileLifetime;
+		shot._owner = ship._id;
+		shot._faction = ship._faction;
+		shot._damage = ship._id == 0 ? config::PlayerDamage + config::DamageUpgrade * _levels[1] : config::NpcDamage;
+		shot._weapon = WeaponType::Spread; // Postavljanje pucnja na tip Spread
+		_shots.push_back(shot);
+	}
+	ship._cooldown = ship._id == 0 ? config::PlayerFireCooldown : config::NpcFireCooldown;
 }
 
 // Pogodak prvo trosi stit a zatim ostecuje brod

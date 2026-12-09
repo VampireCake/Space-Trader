@@ -97,6 +97,7 @@ inline constexpr double PlayerDamage = 16.0;
 inline constexpr double DamageUpgrade = 5.0;
 inline constexpr double NpcDamage = 9.0;
 inline constexpr double PlayerFireCooldown = 0.22;
+inline constexpr double PlayerSpreadFireCooldown = 1.2;//Din
 inline constexpr double NpcFireCooldown = 0.72;
 inline constexpr double HitCooldown = 4.0;
 inline constexpr double RespawnDelay = 60.0;
