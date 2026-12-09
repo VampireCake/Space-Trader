@@ -175,6 +175,22 @@ namespace space
         case '?':
             action(Help);
             break;
+            //dodao vedo
+        case ';':
+            action(PreviousShip);
+            break;
+
+        case ':':
+            action(NextShip);
+            break;
+
+        case '<':
+            action(PreviousPort);
+            break;
+
+        case '>':
+            action(NextPort);
+            break;
         }
     }
 
@@ -444,6 +460,22 @@ namespace space
             _world.emergencyTow();
             _view._camera = _world.player()._position;
             break;
+
+        case PreviousShip:              //dodao vedo
+            cycleShip(-1);
+            break;
+
+        case NextShip:
+            cycleShip(1);
+            break;
+
+        case PreviousPort:
+            cyclePort(-1);
+            break;
+
+        case NextPort:
+            cyclePort(1);
+            break;
         case ConfirmNew:
         {
             // Nova igra ponistava stanje ali zadrzava trenutne dimenzije prozora
@@ -529,4 +561,71 @@ namespace space
         setZoomLevel(level);
     }
 
+    //implementacija vedad
+    void Controller::cycleShip(int direction)
+    {
+        _scene.compose(_world, _view);
+
+        std::vector<const Ship*> nearbyShips;
+        for (const auto& ship : _world.ships())
+        {
+            if (ship._hull > 0.0
+                && _scene.inViewport(_scene.worldToScreen(ship._position)))
+            {
+                nearbyShips.push_back(&ship);
+            }
+        }
+
+        std::sort(nearbyShips.begin(), nearbyShips.end(),
+            [this](const Ship* first, const Ship* second)
+            {
+                return distance(first->_position, _world.player()._position)
+                    < distance(second->_position, _world.player()._position);
+            });
+
+        if (nearbyShips.empty())
+        {
+            return;
+        }
+
+        int current = direction > 0 ? -1 : 0;
+        for (int i = 0; i < static_cast<int>(nearbyShips.size()); ++i)
+        {
+            if (nearbyShips[i]->_id == _view._selectedShip)
+            {
+                current = i;
+                break;
+            }
+        }
+
+        const int count = static_cast<int>(nearbyShips.size());
+        const int next = (current + direction + count) % count;
+
+        _view._selectedShip = nearbyShips[next]->_id;
+        _view._selectedBody = -1;
+    }
+
+    void Controller::cyclePort(int direction)
+    {
+        int currentPort = -1;
+
+        if (_view._selectedBody >= 0
+            && _view._selectedBody < static_cast<int>(_world.bodies().size()))
+        {
+            currentPort = _world.bodies()[_view._selectedBody]._port;
+        }
+
+        // Ako trenutno nije odabrana luka, prvo biramo najbližu.
+        if (currentPort < 0)
+        {
+            currentPort = _world.nearestPort();
+        }
+        else
+        {
+            currentPort = (currentPort + direction + PortCount) % PortCount;
+        }
+
+        _view._selectedBody = _world.bodyForPort(currentPort);
+        _view._selectedShip = -1;
+    }
 }
