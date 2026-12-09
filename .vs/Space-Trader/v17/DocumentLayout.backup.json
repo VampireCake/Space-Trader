@@ -50,8 +50,7 @@
               "RelativeToolTip": "src\\core\\GameConfig.h",
               "ViewState": "AgIAAEgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000680|",
-              "WhenOpened": "2026-12-08T12:47:51.891Z",
-              "EditorCaption": ""
+              "WhenOpened": "2026-12-08T12:47:51.891Z"
             },
             {
               "$type": "Document",
@@ -63,8 +62,7 @@
               "RelativeToolTip": "src\\ui\\Panels.cpp",
               "ViewState": "AgIAAB0BAAAAAAAAAAAmwDsBAAAAAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000677|",
-              "WhenOpened": "2026-12-07T16:49:21.498Z",
-              "EditorCaption": ""
+              "WhenOpened": "2026-12-07T16:49:21.498Z"
             },
             {
               "$type": "Document",
@@ -74,7 +72,7 @@
               "RelativeDocumentMoniker": "src\\ui\\Scene.cpp",
               "ToolTip": "C:\\Users\\minic\\source\\repos\\Space-Trader\\src\\ui\\Scene.cpp",
               "RelativeToolTip": "src\\ui\\Scene.cpp",
-              "ViewState": "AgIAAI8CAAAAAAAAAAAowKoCAAAAAAAAAAAAAA==",
+              "ViewState": "AgIAAHkDAAAAAAAAAAAkwJ8DAAAkAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000677|",
               "WhenOpened": "2026-12-07T16:25:41.246Z",
               "EditorCaption": ""
@@ -89,8 +87,7 @@
               "RelativeToolTip": "src\\ui\\Scene.h",
               "ViewState": "AgIAAH0AAAAAAAAAAAAmwIYAAAAAAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000680|",
-              "WhenOpened": "2026-12-07T16:16:02.796Z",
-              "EditorCaption": ""
+              "WhenOpened": "2026-12-07T16:16:02.796Z"
             },
             {
               "$type": "Document",
@@ -102,8 +99,7 @@
               "RelativeToolTip": "src\\ui\\SpaceWindow.h",
               "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000680|",
-              "WhenOpened": "2026-12-07T16:15:51.833Z",
-              "EditorCaption": ""
+              "WhenOpened": "2026-12-07T16:15:51.833Z"
             },
             {
               "$type": "Document",
