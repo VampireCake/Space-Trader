@@ -2,8 +2,9 @@
   "ExpandedNodes": [
     "",
     "\\src",
+    "\\src\\core",
     "\\src\\ui"
   ],
-  "SelectedNode": "\\src\\ui\\Scene.cpp",
+  "SelectedNode": "\\src\\core\\GameConfig.h",
   "PreviewInSolutionExplorer": false
 }
