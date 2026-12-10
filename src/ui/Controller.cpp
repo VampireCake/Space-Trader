@@ -118,7 +118,7 @@ namespace space
 
         if (code == 27 && !repeated)
         {
-            action(ClosePanel);
+            action(_view._paused ? Resume : ClosePanel);
             return;
         }
 
@@ -207,6 +207,12 @@ namespace space
     {
         _view._mouse = position;
 
+        if (_view._paused)
+        {
+            click(position, false);
+            return;
+        }
+
         if (!_scene.inViewport(position))
         {
             click(position, false);
@@ -281,6 +287,11 @@ namespace space
                     return;
                 }
             }
+        }
+
+        if (_view._paused)
+        {
+            return;
         }
 
         // Otvoreni paneli i podrucja izvan prostora leta ne primaju komande svijeta
@@ -387,6 +398,24 @@ namespace space
         case Pause:
             _view._paused = !_view._paused;
             break;
+        case Resume:
+            _view._paused = false;
+            break;
+        case ExitGame:
+            _exitRequested = true;
+            break;
+        case ToggleOrbits:
+            _view._visibility._orbits = !_view._visibility._orbits;
+            break;
+        case ToggleShipNames:
+            _view._visibility._shipNames = !_view._visibility._shipNames;
+            break;
+        case ToggleSafeZones:
+            _view._visibility._safeZones = !_view._visibility._safeZones;
+            break;
+        case ToggleAsteroids:
+            _view._visibility._asteroids = !_view._visibility._asteroids;
+            break;
         case Dock:
             _world.dockOrLaunch();
             _view._market = _world.dockedPort() >= 0;
@@ -445,6 +474,10 @@ namespace space
             setZoomLevel(zoomLevel() - 1);
             break;
         case ClosePanel:
+            if (_view._paused)
+            {
+                _view._paused = false;
+            }
             _view._market = false;
             _view._help = false;
             _view._confirmation = 0;
@@ -518,6 +551,11 @@ namespace space
     const ViewState& Controller::view() const
     {
         return _view;
+    }
+
+    bool Controller::exitRequested() const
+    {
+        return _exitRequested;
     }
 
     void Controller::preview(bool map, bool market)

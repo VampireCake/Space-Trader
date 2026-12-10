@@ -26,6 +26,7 @@ namespace space
         const std::vector<DrawCommand>& draw();
         const World& world() const;
         const ViewState& view() const;
+        bool exitRequested() const;
         void preview(bool map, bool market = false);
 
     private:
@@ -38,6 +39,7 @@ namespace space
         Input _input;
         std::array<bool, 256> _held{};
         std::string _savePath;
+        bool _exitRequested = false;
 
         bool _draggingMap = false;
         bool _mapWasDragged = false;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/World.h"
+#include "VisibilityOptions.h"
 
 #include <string>
 #include <vector>
@@ -104,6 +105,12 @@ namespace space
         NextShip,
         PreviousPort,
         NextPort,
+        Resume,
+        ExitGame,
+        ToggleOrbits,
+        ToggleShipNames,
+        ToggleSafeZones,
+        ToggleAsteroids,
         BuyBase = 100,
         SellBase = 110,
         UpgradeBase = 120,
@@ -127,6 +134,7 @@ namespace space
         double _width = 1360.0;
         double _height = 860.0;
         Vec2 _mouse;
+        VisibilityOptions _visibility;
         
     };
 
