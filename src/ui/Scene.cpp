@@ -1,4 +1,5 @@
 #include "Scene.h"
+#include "PauseMenu.h"
 
 #include <algorithm>
 #include <cmath>
@@ -358,6 +359,13 @@ namespace space
             drawMarket(world);
         }
 
+        if (state._paused)
+        {
+            _buttons.clear();
+            _sliders.clear();
+            PauseMenu::compose(state._width, state._height, state, _commands, _buttons);
+        }
+
         return _commands;
     }
 
@@ -375,7 +383,7 @@ namespace space
         // Orbite su krugovi oko planete sa poluprecnikom u pikselima
         for (const auto& body : world.bodies())
         {
-            if (body._parent < 0 || (body._parent != 0 && _view._map))
+            if (!_view._visibility._orbits || body._parent < 0 || (body._parent != 0 && _view._map))
             {
                 continue;
             }
@@ -391,12 +399,15 @@ namespace space
         }
 
         // Iscrtavamo samo asteroide ciji je centar u vidljivom prostoru
-        for (const auto& rock : world.asteroids())
+        if (_view._visibility._asteroids)
         {
-            Vec2 point = worldToScreen(rock._position);
-            if (inViewport(point))
+            for (const auto& rock : world.asteroids())
             {
-                circle(point, std::max(0.8, rock._radius * _scale), colors::Gray);
+                Vec2 point = worldToScreen(rock._position);
+                if (inViewport(point))
+                {
+                    circle(point, std::max(0.8, rock._radius * _scale), colors::Gray);
+                }
             }
         }
 
@@ -585,12 +596,15 @@ namespace space
         }
 
 
-        for (const auto& asteroid : world.asteroids())
+        if (_view._visibility._asteroids)
         {
-            Vec2 point;
-            if (radarPosition(asteroid._position, point))
+            for (const auto& asteroid : world.asteroids())
             {
-                circle(point, 2.0, colors::Gray);
+                Vec2 point;
+                if (radarPosition(asteroid._position, point))
+                {
+                    circle(point, 2.0, colors::Gray);
+                }
             }
         }
 
@@ -636,7 +650,7 @@ namespace space
         }
 
         // Kontura sigurne zone prikazuje prostor u kojem je pucanje zabranjeno
-        if (body._port >= 0 && !_view._map)
+        if (_view._visibility._safeZones && body._port >= 0 && !_view._map)
         {
             circle(center, (body._radius + config::SafeZoneRadius) * _scale, colors::SafeZone, false);
         }
@@ -894,9 +908,14 @@ namespace space
         // 9. Oznaka broda koji se nalazi u luci
         // ------------------------------------------------------------
 
-        else if (ship._dwell > 0.0 && !_view._map)
+        else if (_view._visibility._shipNames && ship._dwell > 0.0 && !_view._map)
         {
             text(point._x + size + 8.0, point._y - 8.0, "DOCKED", colors::Green, 10);
+        }
+
+        if (!player && _view._visibility._shipNames && !_view._map)
+        {
+            text(point._x + size + 8.0, point._y + 10.0, ship._name, colors::Muted, 10);
         }
 
 
