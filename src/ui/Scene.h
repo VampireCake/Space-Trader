@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/BlackjackGame.h"
 #include "core/World.h"
 #include "VisibilityOptions.h"
 
@@ -8,6 +9,8 @@
 
 namespace space
 {
+    class CasinoAnimator;
+
     // Dimenzije raznih dijelova interfejsa
     constexpr double MinCanvasWidth = 1100.0;
     constexpr double MinCanvasHeight = 780.0;
@@ -46,12 +49,13 @@ namespace space
         int _fontSize = 13;
     };
 
-    // Zona klika povezuje pravougaonik na ekranu sa identifikatorom akcije
+    // Zona klika povezuje pravougaonik ili krug na ekranu sa identifikatorom akcije
     struct HitBox
     {
         Vec2 _position;
         Vec2 _size;
         int _action = 0;
+        bool _circular = false;
 
         bool contains(Vec2 point) const;
     };
@@ -114,7 +118,22 @@ namespace space
         BuyBase = 100,
         SellBase = 110,
         UpgradeBase = 120,
-        PortBase = 200
+        PortBase = 200,
+        CasinoOpen = 300,
+        CasinoClose,
+        CasinoBetMinus10,
+        CasinoBetPlus10,
+        CasinoBetPlus50,
+        CasinoBetPlus100,
+        CasinoBetPlus500,
+        CasinoBetPlus1000,
+        CasinoBetClear,
+        CasinoBetMax,
+        CasinoDeal,
+        CasinoHit,
+        CasinoStand,
+        CasinoDouble,
+        CasinoSplit
     };
 
     // Stanje interfejsa je odvojeno od podataka simulacije
@@ -124,6 +143,7 @@ namespace space
         bool _map = false;
         bool _paused = false;
         bool _market = false;
+        bool _casino = false;
         bool _help = false;
         int _confirmation = 0;
         int _tradeQuantity = 5;
@@ -134,6 +154,7 @@ namespace space
         double _width = 1360.0;
         double _height = 860.0;
         Vec2 _mouse;
+        bool _mouseDown = false;
         VisibilityOptions _visibility;
         
     };
@@ -142,7 +163,7 @@ namespace space
     class Scene
     {
     public:
-        const std::vector<DrawCommand>& compose(const World& world, const ViewState& state);
+        const std::vector<DrawCommand>& compose(const World& world, const ViewState& state, const BlackjackGame* blackjack = nullptr, const CasinoAnimator* casinoAnimator = nullptr);
         const std::vector<HitBox>& buttons() const;
         const std::vector<SliderHitBox>& sliders() const;       //dodao vedad
         Vec2 worldToScreen(Vec2 point) const;
