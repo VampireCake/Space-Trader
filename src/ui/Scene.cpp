@@ -7,6 +7,20 @@
 namespace space
 {
 
+    namespace
+    {
+        // Deterministicki sum u [0, 1] za retro treperenje vatre bez dinamickih alokacija
+        double blockNoise(int a, int b, int c)
+        {
+            std::uint32_t h = static_cast<std::uint32_t>(a) * 374761393u
+                            ^ static_cast<std::uint32_t>(b) * 668265263u
+                            ^ static_cast<std::uint32_t>(c) * 2147483647u;
+            h = (h ^ (h >> 13)) * 1274126177u;
+            h ^= (h >> 16);
+            return static_cast<double>(h & 0xffffu) / 65535.0;
+        }
+    }
+
     std::uint32_t factionColor(Faction faction)
     {
         switch (faction)
@@ -398,16 +412,14 @@ namespace space
             circle(center, radius, colors::Orbit, false);
         }
 
-        // Iscrtavamo samo asteroide ciji je centar u vidljivom prostoru
-        if (_view._visibility._asteroids)
+        // Asteroide i njihove vatrene tragove prikazujemo samo u rezimu kontrole broda (freeroam / flight view)
+        if (_view._visibility._asteroids && !_view._map && world.dockedPort() < 0)
         {
-            for (const auto& rock : world.asteroids())
+            const auto& rocks = world.asteroids();
+            const double asteroidTime = world.asteroidTime();
+            for (std::size_t i = 0; i < rocks.size(); ++i)
             {
-                Vec2 point = worldToScreen(rock._position);
-                if (inViewport(point))
-                {
-                    circle(point, std::max(0.8, rock._radius * _scale), colors::Gray);
-                }
+                drawAsteroid(rocks[i], static_cast<int>(i), asteroidTime);
             }
         }
 
@@ -486,6 +498,15 @@ namespace space
             if (inViewport(point))
             {
                 circle(point, std::max(0.7, particle._life / particle._maximumLife * 3.0), particle._color);
+            }
+        }
+
+        // Blokovske eksplozije asteroida prikazujemo samo u rezimu kontrole broda (freeroam)
+        if (_view._visibility._asteroids && !_view._map && world.dockedPort() < 0)
+        {
+            for (const auto& explosion : world.asteroidExplosions())
+            {
+                drawAsteroidExplosion(explosion);
             }
         }
 
@@ -596,7 +617,7 @@ namespace space
         }
 
 
-        if (_view._visibility._asteroids)
+        if (_view._visibility._asteroids && !_view._map && world.dockedPort() < 0)
         {
             for (const auto& asteroid : world.asteroids())
             {
@@ -627,6 +648,223 @@ namespace space
 
         
         circle(center, 4.0, colors::White);
+    }
+
+    // Crtanje pokretnog asteroida sa piksel/blokovskom vatrom i vatrenim tragom
+    void Scene::drawAsteroid(const Asteroid& rock, int index, double time)
+    {
+        Vec2 point = worldToScreen(rock._position);
+        double speed = rock._velocity.length();
+        double speedNorm = std::clamp(
+            (speed - config::AsteroidMinSpeed) / (config::AsteroidMaxSpeed - config::AsteroidMinSpeed),
+            0.0,
+            1.0);
+        Vec2 forward = speed > 0.01 ? rock._velocity / speed : Vec2{ 1.0, 0.0 };
+        Vec2 back = forward * -1.0;
+        Vec2 side{ -forward._y, forward._x };
+
+        auto drawBlock = [&](Vec2 center, double size, std::uint32_t color)
+        {
+            double half = size * 0.5;
+            if (center._x + half < 0.0 || center._x - half > _viewportWidth
+                || center._y + half < FlightTop || center._y - half > _view._height - FooterHeight)
+            {
+                return;
+            }
+            rectangle(center._x - half, center._y - half, size, size, color);
+        };
+
+        // Na sistemskoj mapi asteroidi su skriveni
+        if (_view._map)
+        {
+            return;
+        }
+
+        double screenRadius = std::max(3.5, rock._radius * _scale);
+        double trailLength = screenRadius * (2.8 + speedNorm * 4.2);
+        double cullMargin = trailLength + screenRadius * 2.0 + 18.0;
+        if (point._x < -cullMargin || point._x > _viewportWidth + cullMargin
+            || point._y < FlightTop - cullMargin || point._y > _view._height - FooterHeight + cullMargin)
+        {
+            return;
+        }
+
+        // Kvantizovani koraci daju karakteristican retro/piksel treptaj plamena
+        int frame = static_cast<int>(std::floor(time * (14.0 + speedNorm * 8.0))) + index * 17;
+        double pixel = std::max(2.4, screenRadius * 0.44);
+
+        // 1. Odvojene varnice i zar na kraju vatrenog repa
+        int sparkCount = 2 + static_cast<int>(std::round(speedNorm * 2.0));
+        for (int e = 0; e < sparkCount; ++e)
+        {
+            double drift = std::fmod(time * (1.8 + speedNorm * 1.4) + blockNoise(index, e, 91), 1.0);
+            double dist = screenRadius * 0.8 + trailLength * (0.65 + 0.85 * drift);
+            double sway = (blockNoise(index, e, frame / 2) - 0.5) * screenRadius * (1.1 + 0.5 * drift);
+            Vec2 emberPos = point + back * dist + side * sway;
+            double emberSize = std::max(1.8, pixel * (0.58 - 0.25 * drift));
+            drawBlock(emberPos, emberSize, drift < 0.45 ? colors::FireOrange : colors::FireEmber);
+        }
+
+        // 2. Blokovski vatreni trag suprotno od vektora brzine (od repa ka jezgru)
+        int segments = 6 + static_cast<int>(std::round(speedNorm * 5.0));
+        for (int s = segments - 1; s >= 0; --s)
+        {
+            double u = static_cast<double>(s + 1) / static_cast<double>(segments);
+            double jitterLong = (blockNoise(index, s, frame) - 0.5) * pixel * 0.7;
+            double jitterLat = (blockNoise(index, s + 31, frame) - 0.5) * screenRadius * (0.65 - 0.35 * u);
+            double pulse = 0.82 + 0.36 * blockNoise(index, s + 67, frame);
+            double dist = screenRadius * 0.45 + u * trailLength + jitterLong;
+            double size = std::max(2.0, pixel * (1.35 - 0.78 * u) * pulse * (0.9 + 0.25 * speedNorm));
+
+            std::uint32_t color = colors::FireEmber;
+            if (u < 0.24)
+            {
+                color = colors::FireYellow;
+            }
+            else if (u < 0.52)
+            {
+                color = colors::FireOrange;
+            }
+            else if (u < 0.80)
+            {
+                color = colors::FireRed;
+            }
+
+            drawBlock(point + back * dist + side * jitterLat, size, color);
+
+            // Brzi asteroidi dobijaju siri, nazubljeni dvostruki plamen u prednjem dijelu traga
+            if (u < 0.62)
+            {
+                double sideSign = (s % 2 == 0) ? 1.0 : -1.0;
+                double flareOffset = screenRadius * (0.35 + 0.32 * speedNorm) * (1.0 - 0.55 * u) * sideSign;
+                double flareSize = std::max(1.8, size * (0.62 + 0.25 * speedNorm));
+                drawBlock(point + back * (dist + pixel * 0.15) + side * flareOffset, flareSize,
+                    u < 0.32 ? colors::FireOrange : colors::FireRed);
+            }
+        }
+
+        // 3. Treperava blokovska vatrena aura oko tijela asteroida
+        for (int k = 0; k < 8; ++k)
+        {
+            double theta = static_cast<double>(k) * (Pi * 0.25);
+            Vec2 dir = direction(theta);
+            double frontBias = std::max(0.0, dot(dir, forward));
+            double flicker = blockNoise(index, k + 113, frame);
+            double reach = screenRadius * (0.72 + 0.34 * flicker + 0.14 * speedNorm * frontBias);
+            double auraSize = std::max(2.2, pixel * (0.82 + 0.42 * flicker + 0.18 * speedNorm));
+            std::uint32_t auraColor = (frontBias > 0.45 || flicker > 0.62) ? colors::FireOrange : colors::FireRed;
+            drawBlock(point + dir * reach, auraSize, auraColor);
+        }
+
+        double heading = std::atan2(forward._y, forward._x);
+        for (int k = 0; k < 5; ++k)
+        {
+            double theta = heading + (static_cast<double>(k) - 2.0) * 0.72;
+            double flicker = blockNoise(index, k + 157, frame);
+            double reach = screenRadius * (0.55 + 0.24 * flicker);
+            double hotSize = std::max(2.0, pixel * (0.72 + 0.30 * flicker));
+            drawBlock(point + direction(theta) * reach, hotSize, colors::FireYellow);
+        }
+
+        // 4. Rotirajuce piksel-kamenito jezgro asteroida sa usijanim prednjim rubom
+        drawBlock(point, screenRadius * 1.48, colors::DarkPanel);
+        drawBlock(point, screenRadius * 1.24, colors::Gray);
+        for (int f = 0; f < 3; ++f)
+        {
+            double facetAngle = rock._angle + static_cast<double>(f) * (2.0 * Pi / 3.0);
+            Vec2 facetPos = point + direction(facetAngle) * (screenRadius * 0.34);
+            drawBlock(facetPos, std::max(2.0, screenRadius * 0.56), f == 0 ? colors::Brown : colors::Gray);
+        }
+        drawBlock(point + direction(rock._angle + 1.1) * (screenRadius * 0.22), std::max(1.6, screenRadius * 0.34), colors::DarkPanel);
+
+        double noseFlicker = 0.85 + 0.30 * blockNoise(index, 211, frame);
+        drawBlock(point + forward * (screenRadius * 0.62), std::max(2.0, pixel * (0.56 + 0.22 * speedNorm) * noseFlicker), colors::FireCore);
+    }
+
+    // Blokovska/piksel eksplozija pri unistenju asteroida sudarom ili laserom
+    void Scene::drawAsteroidExplosion(const AsteroidExplosion& explosion)
+    {
+        if (_view._map || explosion._life <= 0.0 || explosion._maximumLife <= 0.0)
+        {
+            return;
+        }
+
+        Vec2 point = worldToScreen(explosion._position);
+        double screenRadius = std::max(5.0, explosion._radius * _scale);
+        double maxReach = screenRadius * 4.2 + 20.0;
+        if (point._x < -maxReach || point._x > _viewportWidth + maxReach
+            || point._y < FlightTop - maxReach || point._y > _view._height - FooterHeight + maxReach)
+        {
+            return;
+        }
+
+        auto drawBlock = [&](Vec2 center, double size, std::uint32_t color)
+        {
+            double half = size * 0.5;
+            if (center._x + half < 0.0 || center._x - half > _viewportWidth
+                || center._y + half < FlightTop || center._y - half > _view._height - FooterHeight)
+            {
+                return;
+            }
+            rectangle(center._x - half, center._y - half, size, size, color);
+        };
+
+        double t = std::clamp(1.0 - explosion._life / explosion._maximumLife, 0.0, 1.0);
+        double ease = 1.0 - (1.0 - t) * (1.0 - t);
+        double pixel = std::max(2.6, screenRadius * 0.48);
+
+        // 1. Centralni bljesak na pocetku eksplozije
+        if (t < 0.35)
+        {
+            double flashScale = 1.0 - t / 0.35;
+            double flashSize = std::max(3.0, screenRadius * (1.1 + 0.9 * flashScale));
+            drawBlock(point, flashSize, colors::FireYellow);
+            drawBlock(point, flashSize * 0.62, colors::FireCore);
+        }
+
+        // 2. Sireci prsten blokova vatre (zuta -> narandzasta -> crvena -> zar)
+        if (t < 0.88)
+        {
+            std::uint32_t ringColor = colors::FireEmber;
+            if (t < 0.22)
+            {
+                ringColor = colors::FireCore;
+            }
+            else if (t < 0.46)
+            {
+                ringColor = colors::FireYellow;
+            }
+            else if (t < 0.70)
+            {
+                ringColor = colors::FireOrange;
+            }
+            else
+            {
+                ringColor = colors::FireRed;
+            }
+
+            for (int k = 0; k < 10; ++k)
+            {
+                double baseAngle = static_cast<double>(k) * (2.0 * Pi / 10.0);
+                double angleJitter = (blockNoise(explosion._seed, k, 17) - 0.5) * 0.35;
+                double speedJitter = 0.75 + 0.55 * blockNoise(explosion._seed, k, 43);
+                double dist = screenRadius * (0.35 + 2.35 * ease * speedJitter);
+                double size = std::max(2.0, pixel * (1.45 - 1.15 * t) * (0.8 + 0.4 * blockNoise(explosion._seed, k, 71)));
+                std::uint32_t color = (k % 2 == 0) ? ringColor : (t < 0.55 ? colors::FireOrange : colors::FireRed);
+                drawBlock(point + direction(baseAngle + angleJitter) * dist, size, color);
+            }
+        }
+
+        // 3. Razbacani piksel-komadi stijene i varnice
+        for (int d = 0; d < 8; ++d)
+        {
+            double angle = static_cast<double>(d) * (2.0 * Pi / 8.0) + blockNoise(explosion._seed, d, 109) * 0.5;
+            double speedJitter = 0.8 + 0.7 * blockNoise(explosion._seed, d, 137);
+            double dist = screenRadius * (0.45 + 3.25 * ease * speedJitter);
+            double size = std::max(1.8, pixel * (0.95 - 0.75 * t));
+            std::uint32_t color = (d % 3 == 0) ? colors::Gray : ((d % 3 == 1) ? colors::Brown : colors::FireEmber);
+            drawBlock(point + direction(angle) * dist, size, color);
+        }
     }
 
     // Svako nebesko tijelo prikazujemo jednim krugom

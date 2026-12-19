@@ -109,7 +109,20 @@ struct Salvage
 struct Asteroid
 {
     Vec2 _position;
+    Vec2 _velocity;
     double _radius = 0.0;
+    double _angle = 0.0;
+    double _spin = 0.0;
+};
+
+struct AsteroidExplosion
+{
+    Vec2 _position;
+    Vec2 _velocity;
+    double _radius = 8.0;
+    double _life = 0.0;
+    double _maximumLife = 0.48;
+    int _seed = 0;
 };
 
 struct Market
@@ -155,6 +168,7 @@ public:
     void acceptContract();
     void emergencyTow();
     void trace(int n);
+    void setAsteroidsActive(bool active);
     bool save(const std::string& path);
     bool load(const std::string& path);
     void message(const std::string& text);
@@ -167,6 +181,7 @@ public:
     const std::vector<Particle>& particles() const;
     const std::vector<Salvage>& salvage() const;
     const std::vector<Asteroid>& asteroids() const;
+    const std::vector<AsteroidExplosion>& asteroidExplosions() const;
     const std::deque<std::string>& log() const;
     const std::array<int, GoodsCount>& cargo() const;
     const Contract& contract() const;
@@ -184,6 +199,8 @@ public:
     double remainingboost() const;
     double fuel() const;
     double time() const;
+    double asteroidTime() const;
+    bool asteroidsActive() const;
     double shieldMaximum() const;
     bool autopilot() const;
     Vec2 course() const;
@@ -208,6 +225,7 @@ private:
     std::vector<Particle> _particles;
     std::vector<Salvage> _salvage;
     std::vector<Asteroid> _asteroids;
+    std::vector<AsteroidExplosion> _asteroidExplosions;
     std::deque<std::string> _log;
     std::array<Market, PortCount> _markets;
     std::array<int, GoodsCount> _cargo{};
@@ -215,6 +233,7 @@ private:
     Contract _contract;
     std::uint32_t _random = 1;
     double _time = 0.0;
+    double _asteroidTime = 0.0;
     double _fuel = config::MaximumFuel;
     double _marketClock = 0.0;
     double _grace = config::StartingGrace;
@@ -228,6 +247,7 @@ private:
     int _reputation = 0;
     int _kills = 0;
     bool _autopilot = false;
+    bool _asteroidsActive = true;
     Vec2 _course;
     int _courseBody = -1;
     bool _won = false;
@@ -237,6 +257,12 @@ private:
     void createSystem();
     void updateOrbits();
     void createTraffic();
+    void createAsteroids();
+    void updateAsteroids(double delta);
+    void destroyAsteroid(Asteroid& rock);
+    void respawnAsteroid(Asteroid& rock);
+    bool asteroidSpotSafe(Vec2 position, double radius, double playerClearance) const;
+    Vec2 randomAsteroidVelocity(double radius);
     void updatePlayer(double delta, const Input& input);
     void updateTraffic(double delta);
     void updateCombat(double delta);

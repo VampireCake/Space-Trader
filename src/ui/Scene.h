@@ -111,10 +111,21 @@ namespace space
         ToggleShipNames,
         ToggleSafeZones,
         ToggleAsteroids,
+        SortMarketByName,
+        SortMarketByPrice,
+        SortMarketByQuantity,
+        ToggleMarketSortOrder,
         BuyBase = 100,
         SellBase = 110,
         UpgradeBase = 120,
         PortBase = 200
+    };
+
+    enum class MarketSortBy
+    {
+        Name,
+        Price,
+        Quantity
     };
 
     // Stanje interfejsa je odvojeno od podataka simulacije
@@ -127,6 +138,8 @@ namespace space
         bool _help = false;
         int _confirmation = 0;
         int _tradeQuantity = 5;
+        MarketSortBy _marketSortBy = MarketSortBy::Name;
+        bool _marketSortAscending = true;
         int _selectedBody = 3;
         int _selectedShip = -1;
         double _zoom = 0.85;
@@ -186,6 +199,8 @@ namespace space
         void slider(double x, double y, double width, double value, double minValue, double maxValue, bool enabled = true);  //dodao Vedo
         void gauge(double x, double y, double width, const std::string& label, double fraction, std::uint32_t color);
         void drawSpace(const World& world);
+        void drawAsteroid(const Asteroid& rock, int index, double time);
+        void drawAsteroidExplosion(const AsteroidExplosion& explosion);
         void drawBody(const Body& body, int index);
         void drawShip(const Ship& ship, bool player, double time);
         void drawHud(const World& world);
