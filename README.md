@@ -13,6 +13,6 @@ Mustafa Ceho 20, 5\
 Nikola Janjic  1, 9\
 Emin Buza 18, 19 \
 Tarik Ramic 13, \
-Jasmina Sarvan radim 10,\
+Jasmina Sarvan 10,\
 Rejhan Trubljanin, Casino, 15 i 21
 ...
