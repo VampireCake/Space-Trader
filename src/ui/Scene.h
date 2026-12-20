@@ -225,6 +225,7 @@ namespace space
         void drawBody(const Body& body, int index);
         void drawShip(const Ship& ship, bool player, double time);
         void drawHud(const World& world);
+        void drawShipInfo(const World& wolrd); /*dodala jasmina*/
         void drawMarket(const World& world);
         void drawHelp();
         void drawConfirmation();
