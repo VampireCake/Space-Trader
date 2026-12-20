@@ -458,6 +458,46 @@ namespace space
             }
         }
 
+		// Ikonice goriva (+10%) i popravke (+20%)
+        for (const auto& item : world.supplies().items())
+        {
+            if (!item._active)
+            {
+                continue;
+            }
+
+            Vec2 point = worldToScreen(item._position);
+            if (!inViewport(point))
+            {
+                continue;
+            }
+
+            double size = _view._map ? 2.5 : 6.0;
+            bool showLabel = !_view._map && distance(item._position, world.player()._position) < 160.0;
+
+            if (item._kind == SupplyKind::Fuel)
+            {
+                // Zlatni kanister goriva sa narandzastim cepom
+                rectangle(point._x - size * 0.7, point._y - size, size * 1.4, size * 2.0, colors::Gold);
+                rectangle(point._x - size * 0.3, point._y - size * 1.35, size * 0.6, size * 0.35, colors::Orange);
+                if (showLabel)
+                {
+                    text(point._x + 10, point._y - 7, "FUEL +10%", colors::Gold, 11);
+                }
+            }
+            else
+            {
+                // Zeleni krstic za popravku
+                double thick = size * 0.55;
+                rectangle(point._x - size, point._y - thick * 0.5, size * 2.0, thick, colors::Green);
+                rectangle(point._x - thick * 0.5, point._y - size, thick, size * 2.0, colors::Green);
+                if (showLabel)
+                {
+                    text(point._x + 10, point._y - 7, "REPAIR +20%", colors::Green, 11);
+                }
+            }
+        }
+
         // Aktivna navigacija dobija liniju do cilja i oznaku ciljne tacke
         if (world.autopilot())
         {
@@ -661,6 +701,17 @@ namespace space
             }
         }
 
+		//ZA ZADATAK 18 I 19
+		for (const auto& item : world.supplies().items())
+        {
+            if (!item._active) continue;
+            Vec2 point;
+            if (radarPosition(item._position, point))
+            {
+                std::uint32_t color = (item._kind == SupplyKind::Fuel) ? colors::Gold : colors::Green;
+                circle(point, 2.5, color);
+            }
+        }
         
         circle(center, 4.0, colors::White);
     }
