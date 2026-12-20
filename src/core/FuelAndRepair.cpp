@@ -20,6 +20,13 @@ namespace space
         {
             return static_cast<double>(nextRandom(state)) / 4294967295.0;
         }
+
+        double distBetween(double x1, double y1, double x2, double y2)
+        {
+            double dx = x1 - x2;
+            double dy = y1 - y2;
+            return std::sqrt(dx * dx + dy * dy);
+        }
     }
 
     void PickupSystem::reset(std::uint32_t seed)
@@ -29,14 +36,16 @@ namespace space
 
         for (int i = 0; i < InitialFuelCount; ++i)
         {
-            Vec2 pos = direction(nextUnit(rng) * 2.0 * Pi) * (1200.0 + nextUnit(rng) * 2800.0);
-            _items.push_back({ pos, PickupKind::Fuel, true });
+            double angle = nextUnit(rng) * 2.0 * Pi;
+            double radius = 1200.0 + nextUnit(rng) * 2800.0;
+            _items.push_back({ std::cos(angle) * radius, std::sin(angle) * radius, PickupKind::Fuel, true });
         }
 
         for (int i = 0; i < InitialRepairCount; ++i)
         {
-            Vec2 pos = direction(nextUnit(rng) * 2.0 * Pi) * (1200.0 + nextUnit(rng) * 2800.0);
-            _items.push_back({ pos, PickupKind::Repair, true });
+            double angle = nextUnit(rng) * 2.0 * Pi;
+            double radius = 1200.0 + nextUnit(rng) * 2800.0;
+            _items.push_back({ std::cos(angle) * radius, std::sin(angle) * radius, PickupKind::Repair, true });
         }
     }
 
@@ -54,7 +63,7 @@ namespace space
                 continue;
             }
 
-            if (distance(item._position, player._position) <= PickupRange)
+            if (distBetween(item._x, item._y, player._position._x, player._position._y) <= PickupRange)
             {
                 if (item._kind == PickupKind::Fuel)
                 {
@@ -85,7 +94,7 @@ namespace space
                 continue;
             }
 
-            if (distance(item._position, player._position) <= config::SalvageRange)
+            if (distBetween(item._x, item._y, player._position._x, player._position._y) <= config::SalvageRange)
             {
                 if (item._kind == PickupKind::Fuel)
                 {
