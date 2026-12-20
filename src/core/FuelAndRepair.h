@@ -6,7 +6,6 @@
 
 namespace space
 {
-    struct Vec2;
     struct Ship;
 
     enum class PickupKind
@@ -17,7 +16,8 @@ namespace space
 
     struct PickupItem
     {
-        Vec2 _position;
+        double _x = 0.0;
+        double _y = 0.0;
         PickupKind _kind = PickupKind::Fuel;
         bool _active = true;
     };
@@ -25,8 +25,8 @@ namespace space
     class PickupSystem
     {
     public:
-        static constexpr int InitialFuelCount = 6;
-        static constexpr int InitialRepairCount = 6;
+        static constexpr int InitialFuelCount = 9;
+        static constexpr int InitialRepairCount = 9;
         static constexpr double PickupRange = 45.0;
         static constexpr double FuelPercent = 0.10;
         static constexpr double RepairPercent = 0.20;
