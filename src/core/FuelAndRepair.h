@@ -1,10 +1,14 @@
 #pragma once
 
-#include "World.h"
+#include <cstdint>
+#include <string>
 #include <vector>
 
 namespace space
 {
+    struct Vec2;
+    struct Ship;
+
     enum class PickupKind
     {
         Fuel,   // +10% goriva
