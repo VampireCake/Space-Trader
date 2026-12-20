@@ -2,7 +2,6 @@
 
 #include "Colors.h"
 #include "GameConfig.h"
-#include "FuelAndRepair.h"
 
 #include <array>
 #include <cstdint>
@@ -151,6 +150,8 @@ struct Input
     bool _boost = false;
     bool _fire = false;
 };
+
+#include "FuelAndRepair.h"
 
 class World
 {
