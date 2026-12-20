@@ -205,7 +205,7 @@ void World::acceptContract()
         return;
     }
 
-    _contract._destination = (_dockedPort + 1 + static_cast<int>(random() % 4)) % PortCount;
+    _contract._destination = (_dockedPort + 1 + static_cast<int>(random() % (PortCount - 1))) % PortCount;
     _contract._good = static_cast<int>(random() % GoodsCount);
     _contract._quantity = quantity;
     _contract._reward = config::ContractBaseReward + static_cast<int>(distance(_player._position, _bodies[bodyForPort(_contract._destination)]._position) * config::ContractDistanceReward);

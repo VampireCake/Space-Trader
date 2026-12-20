@@ -102,7 +102,7 @@ namespace space
         {
             int index = world.bodyForPort(port);
             double range = distance(world.player()._position, world.bodies()[index]._position);
-            button(x, 299 + port * 37, 256, std::string(World::portName(port)) + "   " + integer(range) + " u", PortBase + port, _view._selectedBody == index);
+            button(x, 293 + port * 33, 256, std::string(World::portName(port)) + "   " + integer(range) + " u", PortBase + port, _view._selectedBody == index);
         }
 
         // Prikaz podataka o trenutno izabranom objektu
@@ -124,11 +124,27 @@ namespace space
         {
             const auto& body = world.bodies()[_view._selectedBody];
             text(x, y, body._name, colors::Text, 18);
-            text(x, y + 27, body._port >= 0 ? "PORT SERVICES / TRADING" : "CELESTIAL BODY / NO DOCK", colors::Muted, 10);
+            const char* bodyDesc = "CELESTIAL BODY / NO DOCK";
+            if (body._port == CasinoPort)
+            {
+                bodyDesc = "CASINO / BLACKJACK / SAFE ZONE";
+            }
+            else if (body._port >= 0)
+            {
+                bodyDesc = "PORT SERVICES / TRADING";
+            }
+            text(x, y + 27, bodyDesc, body._port == CasinoPort ? colors::Gold : colors::Muted, 10);
             text(x, y + 44, "RANGE " + integer(distance(body._position, world.player()._position)) + " u", colors::Muted, 11);
         }
 
-        button(x, 566, 124, "F  Approach", Approach, world.autopilot(), world.dockedPort() < 0 && _view._selectedBody >= 0);
+        if (world.isDockedAtCasino())
+        {
+            button(x, 566, 124, "C  Casino", CasinoOpen, _view._casino, true);
+        }
+        else
+        {
+            button(x, 566, 124, "F  Approach", Approach, world.autopilot(), world.dockedPort() < 0 && _view._selectedBody >= 0);
+        }
         button(x + 132, 566, 124, world.dockedPort() >= 0 ? "E  Launch" : "E  Dock", Dock);
         button(x, 604, 124, "H  Hail", Hail, world.tradingPartner() >= 0, world.dockedPort() < 0);
         button(x + 132, 604, 124, "G  Salvage", SalvageAction, false, world.dockedPort() < 0);
@@ -177,7 +193,7 @@ namespace space
             text(24, bottom + 32, message, colors::LightGray, 12);
         }
 
-        if (!_view._market && !_view._help && _view._confirmation == 0)
+        if (!_view._market && !_view._casino && !_view._help && _view._confirmation == 0)
         {
             text(24, bottom + 65, "W thrust   A/D turn   S brake   X boost   SPACE/J fire", colors::Muted, 11);
         }

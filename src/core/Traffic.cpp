@@ -319,7 +319,7 @@ namespace space
                     ship._velocity = port._velocity + departureDirection * DepartureSpeed;
 
                     // Biramo jednu od naredne cetiri luke
-                    ship._destination = (ship._destination + 1 + static_cast<int>(random() % 4)) % PortCount;
+                    ship._destination = (ship._destination + 1 + static_cast<int>(random() % (PortCount - 1))) % PortCount;
                 }
 
                 continue;
@@ -540,7 +540,7 @@ namespace space
             else if (!civilian && distance(ship._position, goal) < PatrolArrivalDistance)
             {
 
-                ship._destination = (ship._destination + 1 + static_cast<int>(random() % 4)) % PortCount;
+                ship._destination = (ship._destination + 1 + static_cast<int>(random() % (PortCount - 1))) % PortCount;
             }
 
 

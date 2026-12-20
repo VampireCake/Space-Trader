@@ -1,5 +1,6 @@
 #pragma once
 
+#include "CasinoView.h"
 #include "Scene.h"
 
 #include <array>
@@ -31,6 +32,8 @@ namespace space
 
     private:
         World _world;
+        BlackjackGame _blackjack;
+        CasinoAnimator _casinoAnim;
         ViewState _view;
         Scene _scene;
 
