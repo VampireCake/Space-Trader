@@ -66,7 +66,7 @@ namespace space
         temporary += ".tmp";
         std::ofstream stream(temporary, std::ios::trunc);
         stream << std::setprecision(std::numeric_limits<double>::max_digits10);
-        stream << "SPACE_TRADER_CANVAS 5\n";
+        stream << "SPACE_TRADER_CANVAS 6\n";
         stream << _random << ' ' << _time << ' ' << _fuel << ' ' << _marketClock << ' ' << _grace << ' ' << _credits << ' ' << _dockedPort << ' ' << _partner << ' ' << _reputation << ' ' << _kills << ' ' << _won << '\n';
         stream << _autopilot << ' ' << _course._x << ' ' << _course._y << ' ' << _courseBody << '\n';
         writeShip(stream, _player);
@@ -113,7 +113,7 @@ namespace space
         stream << _asteroids.size() << '\n';
         for (const auto& rock : _asteroids)
         {
-            stream << rock._position._x << ' ' << rock._position._y << ' ' << rock._radius << '\n';
+            stream << rock._position._x << ' ' << rock._position._y << ' ' << rock._velocity._x << ' ' << rock._velocity._y << ' ' << rock._radius << ' ' << rock._angle << ' ' << rock._spin << '\n';
         }
 
         stream << "END\n";
@@ -172,7 +172,7 @@ namespace space
         std::string magic;
         int version = 0;
         stream >> magic >> version;
-        if (magic != "SPACE_TRADER_CANVAS" || (version != 4 && version != 5))
+        if (magic != "SPACE_TRADER_CANVAS" || (version != 4 && version != 5 && version != 6))
         {
             return false;
         }
@@ -304,10 +304,24 @@ namespace space
         _asteroids.resize(count);
         for (auto& rock : _asteroids)
         {
-            stream >> rock._position._x >> rock._position._y >> rock._radius;
-            if (!stream || !validVector(rock._position, 2500) || !bounded(rock._radius, 5, 15))
+            if (version >= 6)
             {
-                return false;
+                stream >> rock._position._x >> rock._position._y >> rock._velocity._x >> rock._velocity._y >> rock._radius >> rock._angle >> rock._spin;
+                if (!stream || !validVector(rock._position, config::SystemBoundary + 200.0) || !validVector(rock._velocity, config::AsteroidMaxSpeed * 2.0) || !bounded(rock._radius, 5, 15) || !bounded(rock._angle, -100, 100) || !bounded(rock._spin, -10, 10))
+                {
+                    return false;
+                }
+            }
+            else
+            {
+                stream >> rock._position._x >> rock._position._y >> rock._radius;
+                if (!stream || !validVector(rock._position, config::SystemBoundary + 200.0) || !bounded(rock._radius, 5, 15))
+                {
+                    return false;
+                }
+                rock._velocity = randomAsteroidVelocity(rock._radius);
+                rock._angle = randomUnit() * 2.0 * Pi;
+                rock._spin = (randomUnit() * 2.0 - 1.0) * config::AsteroidMaxSpin;
             }
         }
 
@@ -324,6 +338,7 @@ namespace space
         }
 
         _particles.clear();
+        _asteroidExplosions.clear();
         updateOrbits();
         return true;
     }

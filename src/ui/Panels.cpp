@@ -1,10 +1,84 @@
 #include "Scene.h"
 
 #include <algorithm>
+#include <array>
+#include <cctype>
 #include <cmath>
+#include <numeric>
 
 namespace space
 {
+    namespace
+    {
+        int compareNamesIgnoreCase(const char* first, const char* second)
+        {
+            while (*first != '\0' && *second != '\0')
+            {
+                unsigned char a = static_cast<unsigned char>(std::tolower(static_cast<unsigned char>(*first)));
+                unsigned char b = static_cast<unsigned char>(std::tolower(static_cast<unsigned char>(*second)));
+                if (a != b)
+                {
+                    return a < b ? -1 : 1;
+                }
+                ++first;
+                ++second;
+            }
+            if (*first == *second)
+            {
+                return 0;
+            }
+            return *first == '\0' ? -1 : 1;
+        }
+
+        int compareInts(int first, int second)
+        {
+            return first < second ? -1 : (first > second ? 1 : 0);
+        }
+
+        std::array<int, GoodsCount> sortedMarketGoods(const World& world, const ViewState& view)
+        {
+            std::array<int, GoodsCount> order{};
+            std::iota(order.begin(), order.end(), 0);
+
+            int port = world.dockedPort() >= 0 ? world.dockedPort() : world.nearestPort();
+            const auto& market = world.market(port);
+
+            std::sort(order.begin(), order.end(), [&](int first, int second)
+            {
+                int cmp = 0;
+                switch (view._marketSortBy)
+                {
+                case MarketSortBy::Name:
+                    cmp = compareNamesIgnoreCase(World::goodName(first), World::goodName(second));
+                    break;
+                case MarketSortBy::Price:
+                    cmp = compareInts(world.buyPrice(first), world.buyPrice(second));
+                    if (cmp == 0)
+                    {
+                        cmp = compareInts(world.sellPrice(first), world.sellPrice(second));
+                    }
+                    break;
+                case MarketSortBy::Quantity:
+                    cmp = compareInts(market._stock[first], market._stock[second]);
+                    break;
+                }
+
+                if (cmp != 0)
+                {
+                    return view._marketSortAscending ? (cmp < 0) : (cmp > 0);
+                }
+
+                int nameCmp = compareNamesIgnoreCase(World::goodName(first), World::goodName(second));
+                if (nameCmp != 0)
+                {
+                    return nameCmp < 0;
+                }
+                return first < second;
+            });
+
+            return order;
+        }
+    }
 
 
     // Za prikaz zaokruzujemo na cijeli broj
@@ -239,11 +313,12 @@ namespace space
     void Scene::drawMarket(const World& world)
     {
         rectangle(0, HeaderHeight, _viewportWidth, _view._height - HeaderHeight - FooterHeight, colors::DarkPanel);
+        constexpr double PanelHeight = 562.0;
         double x = 26;
-        double y = HeaderHeight + (_view._height - HeaderHeight - FooterHeight - 555.0) / 2;
+        double y = HeaderHeight + (_view._height - HeaderHeight - FooterHeight - PanelHeight) / 2;
         double width = _viewportWidth - 52;
-        rectangle(x, y, width, 555, colors::Panel);
-        rectangle(x, y, 3, 555, colors::Green);
+        rectangle(x, y, width, PanelHeight, colors::Panel);
+        rectangle(x, y, 3, PanelHeight, colors::Green);
         std::string marketTitle = "Cargo manifest";
         if (world.dockedPort() >= 0)
         {
@@ -253,29 +328,94 @@ namespace space
         {
             marketTitle = "Roaming merchant";
         }
-        text(x + 24, y + 18, marketTitle, colors::Text, 22);
-        text(x + 24, y + 52, world.canTrade() ? "EXCHANGE / Prices per unit." : "Dock at a port or hail a nearby trader to buy and sell.", colors::Muted, 11);
-        button(x + width - 88, y + 18, 66, "Close", ClosePanel);
-        text(x + 24, y + 91, "COMMODITY", colors::Muted, 10);
-        text(x + 188, y + 91, "HOLD", colors::Muted, 10);
-        text(x + 250, y + 91, "BUY / SELL", colors::Muted, 10);
-        text(x + 360, y + 91, "TRADE " + std::to_string(_view._tradeQuantity) + " UNITS", colors::Muted, 10);
+        text(x + 24, y + 16, marketTitle, colors::Text, 22);
+        text(x + 24, y + 48, world.canTrade() ? "EXCHANGE / Prices per unit." : "Dock at a port or hail a nearby trader to buy and sell.", colors::Muted, 11);
+        button(x + width - 88, y + 16, 66, "Close", ClosePanel);
 
+        auto drawSortArrow = [&](double cx, double cy, double halfWidth, double halfHeight, bool ascending, std::uint32_t color)
+        {
+            if (ascending)
+            {
+                polygon({ { cx, cy - halfHeight }, { cx + halfWidth, cy + halfHeight }, { cx - halfWidth, cy + halfHeight } }, color);
+            }
+            else
+            {
+                polygon({ { cx - halfWidth, cy - halfHeight }, { cx + halfWidth, cy - halfHeight }, { cx, cy + halfHeight } }, color);
+            }
+        };
+
+        // Kontrole sortiranja robe (lijevo) i izbora kolicine za trgovinu (desno)
+        double controlsY = y + 72;
+        text(x + 24, controlsY + 9, "SORT", colors::Muted, 10);
+        struct SortButtonSpec
+        {
+            const char* _label;
+            double _width;
+            int _action;
+            MarketSortBy _criterion;
+        };
+        const SortButtonSpec sortButtons[] = {
+            { "Name", 84.0, SortMarketByName, MarketSortBy::Name },
+            { "Price", 82.0, SortMarketByPrice, MarketSortBy::Price },
+            { "Quantity", 100.0, SortMarketByQuantity, MarketSortBy::Quantity }
+        };
+        double sortX = x + 64;
+        for (const auto& spec : sortButtons)
+        {
+            bool active = _view._marketSortBy == spec._criterion;
+            button(sortX, controlsY, spec._width, spec._label, spec._action, active);
+            if (active)
+            {
+                drawSortArrow(sortX + spec._width - 15.0, controlsY + ButtonHeight * 0.5, 4.0, 3.0, _view._marketSortAscending, colors::Green);
+            }
+            sortX += spec._width + ButtonGap;
+        }
+        button(sortX, controlsY, 78.0, _view._marketSortAscending ? "Asc" : "Desc", ToggleMarketSortOrder);
+        drawSortArrow(sortX + 78.0 - 15.0, controlsY + ButtonHeight * 0.5, 4.0, 3.0, _view._marketSortAscending, colors::Green);
 
         // Izbor kolicine je poravnat desno i odvojen od opisa trzista
         double quantityX = x + width - 24 - 3 * 44 - 2 * ButtonGap;
+        text(quantityX - 34, controlsY + 9, "QTY", colors::Muted, 10);
         const int quantities[] = { 1, 5, 10 };
         for (int i = 0; i < 3; ++i)
         {
-            button(quantityX + i * (44 + ButtonGap), y + 58, 44, std::to_string(quantities[i]),
+            button(quantityX + i * (44 + ButtonGap), controlsY, 44, std::to_string(quantities[i]),
                 QuantityOne + i, _view._tradeQuantity == quantities[i]);
         }
 
-        // Redovi tabele nastaju iz podataka simulacije i imaju isti vertikalni razmak
-        for (int good = 0; good < GoodsCount; ++good)
+        double headerY = y + 114;
+        bool sortName = _view._marketSortBy == MarketSortBy::Name;
+        bool sortPrice = _view._marketSortBy == MarketSortBy::Price;
+        bool sortQty = _view._marketSortBy == MarketSortBy::Quantity;
+        text(x + 24, headerY, "COMMODITY", sortName ? colors::Green : colors::Muted, 10);
+        if (sortName)
         {
-            double row = y + 115 + good * 43;
-            rectangle(x + 16, row - 3, width - 32, 39, good % 2 == 0 ? colors::Button : colors::Panel);
+            drawSortArrow(x + 98, headerY + 5.5, 3.5, 2.5, _view._marketSortAscending, colors::Green);
+        }
+        text(x + 188, headerY, "HOLD", colors::Muted, 10);
+        text(x + 250, headerY, "BUY / SELL", sortPrice ? colors::Green : colors::Muted, 10);
+        if (sortPrice)
+        {
+            drawSortArrow(x + 322, headerY + 5.5, 3.5, 2.5, _view._marketSortAscending, colors::Green);
+        }
+        text(x + 360, headerY, "TRADE " + std::to_string(_view._tradeQuantity) + " UNITS", colors::Muted, 10);
+        if (width > 680)
+        {
+            text(x + 540, headerY, "STOCK", sortQty ? colors::Green : colors::Muted, 10);
+            if (sortQty)
+            {
+                drawSortArrow(x + 588, headerY + 5.5, 3.5, 2.5, _view._marketSortAscending, colors::Green);
+            }
+        }
+
+        // Redovi tabele nastaju iz sortiranog poretka indeksa robe i mapiraju dugmad nazad na originalni indeks robe
+        const auto goodsOrder = sortedMarketGoods(world, _view);
+        int port = world.dockedPort() >= 0 ? world.dockedPort() : world.nearestPort();
+        for (int rowIndex = 0; rowIndex < GoodsCount; ++rowIndex)
+        {
+            int good = goodsOrder[rowIndex];
+            double row = y + 134 + rowIndex * 43;
+            rectangle(x + 16, row - 3, width - 32, 39, rowIndex % 2 == 0 ? colors::Button : colors::Panel);
             text(x + 24, row + 7, World::goodName(good), colors::Text, 12);
             text(x + 192, row + 7, std::to_string(world.cargo()[good]), colors::Green, 12);
             text(x + 250, row + 7, std::to_string(world.buyPrice(good)) + " / " + std::to_string(world.sellPrice(good)), colors::Gold, 12);
@@ -283,17 +423,14 @@ namespace space
             button(x + 444, row, 75, "Sell " + std::to_string(_view._tradeQuantity), SellBase + good, false, world.canTrade());
             if (width > 680)
             {
-                int port = world.dockedPort() >= 0 ? world.dockedPort() : world.nearestPort();
                 text(x + 540, row + 7, "stock " + std::to_string(world.market(port)._stock[good]), colors::Muted, 11);
             }
         }
 
-
-        text(x + 24, y + 345, "SHIP SERVICES", colors::Muted, 10);
-        button(x + 24, y + 368, 151, "Repair " + integer(std::ceil((config::MaximumHull - world.player()._hull) * config::RepairCost)) + " cr", Repair, false, world.dockedPort() >= 0);
-        button(x + 185, y + 368, 151, "Refuel " + integer(std::ceil((config::MaximumFuel - world.fuel()) * config::RefuelCost)) + " cr", Refuel, false, world.dockedPort() >= 0);
-        button(x + 346, y + 368, 173, "Take delivery (8 min)", ContractAction, false, world.dockedPort() >= 0 && world.contract()._destination < 0);
-
+        text(x + 24, y + 360, "SHIP SERVICES", colors::Muted, 10);
+        button(x + 24, y + 382, 151, "Repair " + integer(std::ceil((config::MaximumHull - world.player()._hull) * config::RepairCost)) + " cr", Repair, false, world.dockedPort() >= 0);
+        button(x + 185, y + 382, 151, "Refuel " + integer(std::ceil((config::MaximumFuel - world.fuel()) * config::RefuelCost)) + " cr", Refuel, false, world.dockedPort() >= 0);
+        button(x + 346, y + 382, 173, "Take delivery (8 min)", ContractAction, false, world.dockedPort() >= 0 && world.contract()._destination < 0);
 
         // Sirina modula se racuna iz sirine panela i rasporedjuje na cetiri kolone
         const char* modules[] = { "Engine", "Cannon", "Shield", "Cargo" };
@@ -301,12 +438,12 @@ namespace space
         for (int type = 0; type < 4; ++type)
         {
             double moduleX = x + 24 + type * (moduleWidth + 6);
-            text(moduleX, y + 423, std::string(modules[type]) + " L" + std::to_string(world.level(type)), colors::LightGray, 11);
-            button(moduleX, y + 446, moduleWidth, world.level(type) >= config::MaxUpgradeLevel ? "MAX LEVEL" : std::to_string(world.upgradePrice(type)) + " cr", UpgradeBase + type, false, world.dockedPort() >= 0 && world.level(type) < config::MaxUpgradeLevel);
+            text(moduleX, y + 434, std::string(modules[type]) + " L" + std::to_string(world.level(type)), colors::LightGray, 11);
+            button(moduleX, y + 456, moduleWidth, world.level(type) >= config::MaxUpgradeLevel ? "MAX LEVEL" : std::to_string(world.upgradePrice(type)) + " cr", UpgradeBase + type, false, world.dockedPort() >= 0 && world.level(type) < config::MaxUpgradeLevel);
         }
 
-        text(x + 24, y + 500, world.dockedPort() >= 0 ? "Bonded delivery cargo is reserved." : "Space stays LIVE during merchant trades. P pauses before opening this panel.", colors::Muted, 11);
-        text(x + 24, y + 521, "Tip: Mars exports ore; Europa medicine; Kepler food and electronics.", colors::Green, 11);
+        text(x + 24, y + 508, world.dockedPort() >= 0 ? "Bonded delivery cargo is reserved." : "Space stays LIVE during merchant trades. P pauses before opening this panel.", colors::Muted, 11);
+        text(x + 24, y + 529, "Tip: Mars exports ore; Europa medicine; Kepler food and electronics.", colors::Green, 11);
     }
 
 

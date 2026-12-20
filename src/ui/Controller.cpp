@@ -12,6 +12,7 @@ namespace space
     {
         _view._camera = _world.player()._position;
         _view._map = true;
+        _world.setAsteroidsActive(false);
     }
 
     // Provjeravamo da li su rucne komande leta trenutno dozvoljene
@@ -32,6 +33,7 @@ namespace space
         // Ogranicenje vremena sprjecava veliki skok nakon zastoja programa
         if (!_view._paused && !_view._help && _view._confirmation == 0)
         {
+            _world.setAsteroidsActive(!_view._map && !_view._market && !_view._casino);
             if (_view._casino)
             {
                 _casinoAnim.update(elapsed);
@@ -460,6 +462,34 @@ namespace space
         case QuantityTen:
             _view._tradeQuantity = 10;
             break;
+        case SortMarketByName:
+        case SortMarketByPrice:
+        case SortMarketByQuantity:
+        {
+            MarketSortBy requested = MarketSortBy::Name;
+            if (selectedAction == SortMarketByPrice)
+            {
+                requested = MarketSortBy::Price;
+            }
+            else if (selectedAction == SortMarketByQuantity)
+            {
+                requested = MarketSortBy::Quantity;
+            }
+
+            if (_view._marketSortBy == requested)
+            {
+                _view._marketSortAscending = !_view._marketSortAscending;
+            }
+            else
+            {
+                _view._marketSortBy = requested;
+                _view._marketSortAscending = true;
+            }
+            break;
+        }
+        case ToggleMarketSortOrder:
+            _view._marketSortAscending = !_view._marketSortAscending;
+            break;
         case Map:
             _view._map = !_view._map;
             _view._camera = _view._map ? Vec2{} : _world.player()._position;
@@ -757,6 +787,8 @@ namespace space
             _view._confirmation = 0;
             break;
         }
+
+        _world.setAsteroidsActive(!_view._map && !_view._market && !_view._casino);
     }
 
     // Prikaz dobija listu naredbi iz trenutnog stanja igre
@@ -784,6 +816,7 @@ namespace space
     {
         _view._map = map;
         _view._market = market;
+        _world.setAsteroidsActive(!_view._map && !_view._market && !_view._casino);
     }
 
     int Controller::zoomLevel() const                   //dodao vedo
@@ -802,6 +835,7 @@ namespace space
         level = std::clamp(level, 0, ZoomPositionCount - 1);
 
         _view._map = false;
+        _world.setAsteroidsActive(!_view._map && !_view._market && !_view._casino);
         _view._zoom = MinZoom
             + (MaxZoom - MinZoom)
             * static_cast<double>(level)
