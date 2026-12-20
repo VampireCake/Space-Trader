@@ -14,7 +14,8 @@ namespace space
 {
 constexpr double Pi = 3.14159265358979323846;
 constexpr int GoodsCount = 5;
-constexpr int PortCount = 5;
+constexpr int PortCount = 6;
+constexpr int CasinoPort = 5;
 
 struct Vec2
 {
@@ -172,6 +173,7 @@ public:
     bool save(const std::string& path);
     bool load(const std::string& path);
     void message(const std::string& text);
+    bool adjustCredits(int delta);
     
 
     const Ship& player() const;
@@ -189,6 +191,7 @@ public:
     const std::deque <Vec2>& GetTraces() const;
     int credits() const;
     int dockedPort() const;
+    bool isDockedAtCasino() const;
     int tradingPartner() const;
     int reputation() const;
     int kills() const;

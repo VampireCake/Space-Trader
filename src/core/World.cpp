@@ -174,6 +174,7 @@ void World::createSystem()
     add("Neptune", 0, 5180, 51, 5.9, 5600, colors::Blue);
     add("Triton", 21, 133, 14, 1.7, -260, colors::LightCyan);
     add("Kepler Haven", 0, 3920, 20, 0.15, 4100, colors::Green, 4);
+    add("Casino", 0, 1680, 26, 5.75, 1950, colors::Violet, CasinoPort);
 }
 
 
@@ -1279,7 +1280,7 @@ void World::dockOrLaunch()
     _dockedPort = port;
     _partner = -1;
     cancelCourse();
-    message(std::string("Docked at ") + portName(port) + ". Market and ship services available.");
+    message(std::string("Docked at ") + portName(port) + (port == CasinoPort ? ". Welcome to the Blackjack tables!" : ". Market and ship services available."));
     finishContract();
 }
 
@@ -1484,9 +1485,25 @@ int World::credits() const
     return _credits;
 }
 
+bool World::adjustCredits(int delta)
+{
+    if (delta < 0 && _credits + delta < 0)
+    {
+        return false;
+    }
+
+    _credits = std::clamp(_credits + delta, 0, config::MaximumCredits);
+    return true;
+}
+
 int World::dockedPort() const
 {
     return _dockedPort;
+}
+
+bool World::isDockedAtCasino() const
+{
+    return _dockedPort == CasinoPort;
 }
 
 int World::tradingPartner() const

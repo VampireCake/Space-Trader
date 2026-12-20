@@ -38,8 +38,22 @@ inline constexpr std::uint32_t FireYellow = 0xffcf40;
 inline constexpr std::uint32_t FireOrange = 0xff7722;
 inline constexpr std::uint32_t FireRed = 0xd63324;
 inline constexpr std::uint32_t FireEmber = 0x8f241e;
+inline constexpr std::uint32_t CasinoFelt = 0x114b36;
+inline constexpr std::uint32_t CasinoFeltDark = 0x0b3626;
+inline constexpr std::uint32_t CasinoRail = 0x3b2618;
+inline constexpr std::uint32_t CardFace = 0xf8f9fa;
+inline constexpr std::uint32_t CardBack = 0x1e3a6e;
+inline constexpr std::uint32_t CardBackPattern = 0x3b69b8;
+inline constexpr std::uint32_t CardRed = 0xc92a2a;
+inline constexpr std::uint32_t CardBlack = 0x1a1e24;
+inline constexpr std::uint32_t CardShadow = 0x072419;
+inline constexpr std::uint32_t ChipBlue = 0x2563eb;
+inline constexpr std::uint32_t ChipRed = 0xdc2626;
+inline constexpr std::uint32_t ChipGreen = 0x16a34a;
+inline constexpr std::uint32_t ChipPurple = 0x7c3aed;
+inline constexpr std::uint32_t ChipBlack = 0x1f2937;
 
 inline constexpr std::array All = {
-    Background, Panel, Button, Hover, Active, Border, Muted, Text, White, Cyan, LightCyan, Green, Gold, Red, Violet, Blue, Orange, Brown, Gray, LightGray, Star, SafeZone, DangerZone, Orbit, DarkText, DarkPanel, DarkButton, Black, FireCore, FireYellow, FireOrange, FireRed, FireEmber
+    Background, Panel, Button, Hover, Active, Border, Muted, Text, White, Cyan, LightCyan, Green, Gold, Red, Violet, Blue, Orange, Brown, Gray, LightGray, Star, SafeZone, DangerZone, Orbit, DarkText, DarkPanel, DarkButton, Black, FireCore, FireYellow, FireOrange, FireRed, FireEmber, CasinoFelt, CasinoFeltDark, CasinoRail, CardFace, CardBack, CardBackPattern, CardRed, CardBlack, CardShadow, ChipBlue, ChipRed, ChipGreen, ChipPurple, ChipBlack
 };
 }

@@ -1,4 +1,5 @@
 #include "Scene.h"
+#include "CasinoView.h"
 #include "PauseMenu.h"
 
 #include <algorithm>
@@ -43,9 +44,15 @@ namespace space
 
 
 
-    // Provjera da li tacka pripada pravougaoniku dugmeta
+    // Provjera da li tacka pripada pravougaoniku ili krugu dugmeta
     bool HitBox::contains(Vec2 point) const
     {
+        if (_circular)
+        {
+            Vec2 center{ _position._x + _size._x * 0.5, _position._y + _size._y * 0.5 };
+            double radius = std::min(_size._x, _size._y) * 0.5;
+            return distance(point, center) <= radius;
+        }
         return point._x >= _position._x && point._x <= _position._x + _size._x && point._y >= _position._y && point._y <= _position._y + _size._y;
     }
     bool SliderHitBox::contains(Vec2 point) const               //dodao vedo
@@ -127,6 +134,7 @@ namespace space
         if (_tooltip._lines.empty()
             || _view._help
             || _view._market
+            || _view._casino
             || _view._confirmation != 0)
         {
             return;
@@ -326,7 +334,7 @@ namespace space
     }
 
 // Pravljenje scene
-    const std::vector<DrawCommand>& Scene::compose(const World& world, const ViewState& state)
+    const std::vector<DrawCommand>& Scene::compose(const World& world, const ViewState& state, const BlackjackGame* blackjack, const CasinoAnimator* casinoAnimator)
     {
         _sliders.clear();           //dodao vedo
         _tooltip._lines.clear();    //dodao vedo
@@ -355,7 +363,7 @@ namespace space
         drawTooltip();
 
         // Dok je panel otvoren osnovni interfejs se vidi ali dugmad nisu aktivna
-        _buttonsEnabled = !state._market && !state._help && state._confirmation == 0;
+        _buttonsEnabled = !state._market && !state._casino && !state._help && state._confirmation == 0;
         drawHud(world);
         _buttonsEnabled = true;
 
@@ -367,6 +375,13 @@ namespace space
         else if (state._help)
         {
             drawHelp();
+        }
+        else if (state._casino && blackjack != nullptr)
+        {
+            _buttons.clear();
+            _sliders.clear();
+            static const CasinoAnimator idleAnimator;
+            CasinoView::compose(state._width, state._height, world, *blackjack, casinoAnimator ? *casinoAnimator : idleAnimator, state, _commands, _buttons);
         }
         else if (state._market)
         {
@@ -904,7 +919,7 @@ namespace space
             {
                 lines.push_back(
                     std::string("Port: ") + World::portName(body._port));
-                lines.push_back("Safe zone");
+                lines.push_back(body._port == CasinoPort ? "Blackjack casino / Safe zone" : "Safe zone");
             }
             else
             {
@@ -953,7 +968,9 @@ namespace space
             text(center._x + radius + 13.0, labelY, label, labelColor, _view._map ? 11 : 12);
             if (body._port >= 0 && !_view._map)
             {
-                text(center._x + radius + 13.0, labelY + 18.0, "PORT / SAFE ZONE", colors::Muted, 10);
+                text(center._x + radius + 13.0, labelY + 18.0,
+                    body._port == CasinoPort ? "CASINO / BLACKJACK" : "PORT / SAFE ZONE",
+                    body._port == CasinoPort ? colors::Gold : colors::Muted, 10);
             }
         }
     }
