@@ -18,6 +18,14 @@ inline constexpr double FixedStep = 1.0 / 60.0;
 inline constexpr double NavigationLimit = 5900.0;
 inline constexpr double SystemBoundary = 6100.0;
 inline constexpr int AsteroidCount = 100;
+inline constexpr double AsteroidMinRadius = 5.5;
+inline constexpr double AsteroidMaxRadius = 13.5;
+inline constexpr double AsteroidMinSpeed = 30.0;
+inline constexpr double AsteroidMaxSpeed = 105.0;
+inline constexpr double AsteroidMaxSpin = 1.8;
+inline constexpr double AsteroidSafeClearance = 55.0;
+inline constexpr double AsteroidPlayerSpawnClearance = 420.0;
+inline constexpr double AsteroidWrapPlayerClearance = 520.0;
 inline constexpr int InitialSalvageCount = 9;
 inline constexpr int NpcCount = 26;
 inline constexpr int TraderCount = 11;
@@ -37,12 +45,18 @@ inline constexpr double TurnRate = 2.8;
 inline constexpr double SteeringTurnRate = 2.4;
 inline constexpr double FuelConsumption = 0.065;
 inline constexpr double BoostFuelConsumption = 0.9;
+inline constexpr double BoostDuration = 3; // DODATAK
+inline constexpr double BoostCooldown = 5; // DODATAK
+inline constexpr double RechargeRate = 2; // DODATAK
 inline constexpr double BrakeDrag = 3.8;
 inline constexpr double FlightDrag = 0.22;
 inline constexpr double ShieldRecharge = 4.0;
 inline constexpr double DockShieldRecharge = 12.0;
 inline constexpr double ShieldUpgrade = 30.0;
 inline constexpr int CargoUpgrade = 20;
+inline constexpr int HowFine = 30; // MUKIIIII
+inline constexpr int Interval = 10;
+
 
 
 // planete, trgovina i dostave

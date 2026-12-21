@@ -1,10 +1,26 @@
 #include "Scene.h"
+#include "CasinoView.h"
+#include "PauseMenu.h"
 
 #include <algorithm>
 #include <cmath>
 
 namespace space
 {
+
+    namespace
+    {
+        // Deterministicki sum u [0, 1] za retro treperenje vatre bez dinamickih alokacija
+        double blockNoise(int a, int b, int c)
+        {
+            std::uint32_t h = static_cast<std::uint32_t>(a) * 374761393u
+                            ^ static_cast<std::uint32_t>(b) * 668265263u
+                            ^ static_cast<std::uint32_t>(c) * 2147483647u;
+            h = (h ^ (h >> 13)) * 1274126177u;
+            h ^= (h >> 16);
+            return static_cast<double>(h & 0xffffu) / 65535.0;
+        }
+    }
 
     std::uint32_t factionColor(Faction faction)
     {
@@ -28,11 +44,18 @@ namespace space
 
 
 
-    // Provjera da li tacka pripada pravougaoniku dugmeta
+    // Provjera da li tacka pripada pravougaoniku ili krugu dugmeta
     bool HitBox::contains(Vec2 point) const
     {
+        if (_circular)
+        {
+            Vec2 center{ _position._x + _size._x * 0.5, _position._y + _size._y * 0.5 };
+            double radius = std::min(_size._x, _size._y) * 0.5;
+            return distance(point, center) <= radius;
+        }
         return point._x >= _position._x && point._x <= _position._x + _size._x && point._y >= _position._y && point._y <= _position._y + _size._y;
     }
+
 
     // Dodavanje ispunjenog pravougaonika u listu naredbi
     void Scene::rectangle(double x, double y, double width, double height, std::uint32_t color)
@@ -58,7 +81,7 @@ namespace space
         _commands.push_back(std::move(command));
     }
 
-    // Dodavanje linije
+    // Dodavanje linije //------------------------------------------------------------
     void Scene::line(Vec2 first, Vec2 second, std::uint32_t color, double width)
     {
         DrawCommand command;
@@ -69,6 +92,7 @@ namespace space
         command._width = width;
         _commands.push_back(std::move(command));
     }
+    //---------------------------------------------------------------------------------
 
     // Dodavanje poligona opisanog nizom vrhova
     void Scene::polygon(const std::vector<Vec2>& points, std::uint32_t color)
@@ -91,6 +115,73 @@ namespace space
         command._fontSize = size;
         command._centeredText = centered;
         _commands.push_back(std::move(command));
+    }
+	//Iscrtavanje tooltipa uz planete
+    void Scene::setTooltip(Vec2 position, std::vector<std::string> lines)
+    {
+        _tooltip._position = position;
+        _tooltip._lines = std::move(lines);
+    }
+
+    void Scene::drawTooltip()
+    {
+        if (_tooltip._lines.empty()
+            || _view._help
+            || _view._market
+            || _view._casino
+            || _view._confirmation != 0)
+        {
+            return;
+        }
+
+        constexpr double Padding = 8.0;
+        constexpr double LineHeight = 17.0;
+        constexpr double FontSize = 11.0;
+
+        std::size_t longestLine = 0;
+        for (const auto& line : _tooltip._lines)
+        {
+            longestLine = std::max(longestLine, line.size());
+        }
+
+        const double width = std::max(
+            120.0,
+            Padding * 2.0 + static_cast<double>(longestLine) * 7.0);
+
+        const double height =
+            Padding * 2.0 + static_cast<double>(_tooltip._lines.size()) * LineHeight;
+
+        double x = _tooltip._position._x + 16.0;
+        double y = _tooltip._position._y + 16.0;
+
+        if (x + width > _view._width - 8.0)
+        {
+            x = _tooltip._position._x - width - 16.0;
+        }
+
+        if (y + height > _view._height - FooterHeight)
+        {
+            y = _tooltip._position._y - height - 16.0;
+        }
+
+        x = std::clamp(x, 8.0, std::max(8.0, _view._width - width - 8.0));
+        y = std::clamp(
+            y,
+            FlightTop + 4.0,
+            std::max(FlightTop + 4.0, _view._height - FooterHeight - height - 4.0));
+
+        rectangle(x, y, width, height, colors::DarkPanel);
+        rectangle(x, y, width, 1.0, colors::Border);
+
+        for (std::size_t i = 0; i < _tooltip._lines.size(); ++i)
+        {
+            text(
+                x + Padding,
+                y + Padding + static_cast<double>(i) * LineHeight,
+                _tooltip._lines[i],
+                colors::Text,
+                static_cast<int>(FontSize));
+        }
     }
 
 	void Scene::arc(double x, double y, double radius, double startAngle, double endAngle, std::uint32_t color, bool filled, double width)//Din
@@ -144,6 +235,55 @@ namespace space
         }
     }
 
+    // Gauge koristi popunjeni dio proporcionalan vrijednosti //---------------------------------------------------------------
+    void Scene::slider(double x, double y, double width, double value, double minValue, double maxValue, bool enabled){ //dodao Vedo
+    
+        if (maxValue <= minValue)
+        {
+            return;
+        }
+
+        enabled = enabled && _buttonsEnabled;
+
+        const double trackX = x + 8.0;
+        const double trackWidth = std::max(1.0, width - 16.0);
+        const double trackY = y + 15.0;
+
+        SliderHitBox box{
+            { trackX, y + 5.0 },
+            { trackWidth, 20.0 },
+            minValue,
+            maxValue
+        };
+
+        const double fraction = std::clamp(
+            (value - minValue) / (maxValue - minValue),
+            0.0,
+            1.0);
+
+        const double thumbX = trackX + fraction * trackWidth;
+        const bool hovered = box.contains(_view._mouse);
+
+        line({ trackX, trackY },
+            { trackX + trackWidth, trackY },
+            enabled ? colors::Border : colors::DarkButton,
+            4.0);
+
+        line({ trackX, trackY },
+            { thumbX, trackY },
+            enabled ? colors::Green : colors::Muted,
+            4.0);
+
+        circle({ thumbX, trackY },
+            hovered ? 8.0 : 7.0,
+            enabled ? (hovered ? colors::Hover : colors::Green) : colors::Muted);
+
+        if (enabled)
+        {
+            _sliders.push_back(box);
+        }
+    }
+
     // Gauge koristi popunjeni dio proporcionalan vrijednosti
     void Scene::gauge(double x, double y, double width, const std::string& label, double fraction, std::uint32_t color)
     {
@@ -152,6 +292,7 @@ namespace space
         rectangle(x, y + 21, width, 4, colors::Button);
         rectangle(x, y + 21, width * fraction, 4, color);
     }
+    //---------------------------------------------------------------------------------------------------------------------------
 
     // Oduzimamo poziciju kamere zatim skaliramo i dodajemo centar ekrana
     Vec2 Scene::worldToScreen(Vec2 point) const
@@ -165,7 +306,7 @@ namespace space
     }
 
     // Provjera da li se tacka nalazi u prostoru leta bez okolnih panela
-    bool Scene::inViewport(Vec2 point) const
+    bool Scene::inViewport(Vec2 point) const //__________________TREBA MI__________
     {
         return point._x >= 0.0 && point._x < _viewportWidth && point._y >= FlightTop && point._y < _view._height - FooterHeight;
     }
@@ -180,12 +321,33 @@ namespace space
         return _buttons;
     }
 
+
+ // Crtanje traga
+    void Scene:: drawTrace(const World& world) {  // DODATAK MUKI MEISTER
+        
+        const auto& positions = world.GetTraces();
+        for (size_t i = 1; i < positions.size(); i++) {
+
+            const Vec2 first = worldToScreen(positions[i - 1]);
+            const Vec2 second = worldToScreen(positions[i]);
+
+            if (inViewport(first) || inViewport(second))
+           line(first, second, colors::Orange, 1.0);
+        }
+   
+    }
+
 // Pravljenje scene
-    const std::vector<DrawCommand>& Scene::compose(const World& world, const ViewState& state)
+    const std::vector<DrawCommand>& Scene::compose(const World& world, const ViewState& state, const BlackjackGame* blackjack, const CasinoAnimator* casinoAnimator)
     {
+        _sliders.clear();           //dodao vedo
+        _tooltip._lines.clear();    //dodao vedo
         _commands.clear();
         _buttons.clear();
         _view = state;
+        
+		_playerPosition = world.player()._position;
+		_shieldMaxium = world.player()._shield;
 
         // Od ukupne sirine oduzimamo desni panel i racunamo centar prostora leta
         _viewportWidth = state._width - SidebarWidth;
@@ -198,9 +360,14 @@ namespace space
         // Redoslijed je vazan jer kasnije naredbe prekrivaju ranije
         rectangle(0, 0, state._width, state._height, colors::Background);
         drawSpace(world);
+        //zad 1
+        drawRadar(world);
+
+        //Crtamo tooltips dodao vedo
+        drawTooltip();
 
         // Dok je panel otvoren osnovni interfejs se vidi ali dugmad nisu aktivna
-        _buttonsEnabled = !state._market && !state._help && state._confirmation == 0;
+        _buttonsEnabled = !state._market && !state._casino && !state._help && state._confirmation == 0;
         drawHud(world);
         _buttonsEnabled = true;
 
@@ -213,9 +380,23 @@ namespace space
         {
             drawHelp();
         }
+        else if (state._casino && blackjack != nullptr)
+        {
+            _buttons.clear();
+            _sliders.clear();
+            static const CasinoAnimator idleAnimator;
+            CasinoView::compose(state._width, state._height, world, *blackjack, casinoAnimator ? *casinoAnimator : idleAnimator, state, _commands, _buttons);
+        }
         else if (state._market)
         {
             drawMarket(world);
+        }
+
+        if (state._paused)
+        {
+            _buttons.clear();
+            _sliders.clear();
+            PauseMenu::compose(state._width, state._height, state, _commands, _buttons);
         }
 
         return _commands;
@@ -235,7 +416,7 @@ namespace space
         // Orbite su krugovi oko planete sa poluprecnikom u pikselima
         for (const auto& body : world.bodies())
         {
-            if (body._parent < 0 || (body._parent != 0 && _view._map))
+            if (!_view._visibility._orbits || body._parent < 0 || (body._parent != 0 && _view._map))
             {
                 continue;
             }
@@ -250,13 +431,14 @@ namespace space
             circle(center, radius, colors::Orbit, false);
         }
 
-        // Iscrtavamo samo asteroide ciji je centar u vidljivom prostoru
-        for (const auto& rock : world.asteroids())
+        // Asteroide i njihove vatrene tragove prikazujemo samo u rezimu kontrole broda (freeroam / flight view)
+        if (_view._visibility._asteroids && !_view._map && world.dockedPort() < 0)
         {
-            Vec2 point = worldToScreen(rock._position);
-            if (inViewport(point))
+            const auto& rocks = world.asteroids();
+            const double asteroidTime = world.asteroidTime();
+            for (std::size_t i = 0; i < rocks.size(); ++i)
             {
-                circle(point, std::max(0.8, rock._radius * _scale), colors::Gray);
+                drawAsteroid(rocks[i], static_cast<int>(i), asteroidTime);
             }
         }
 
@@ -334,6 +516,8 @@ namespace space
             }
         }
 
+        if(_view._viewTrace) drawTrace(world);
+
         // Cestice se smanjuju kako im istice vrijeme zivota
         for (const auto& particle : world.particles())
         {
@@ -341,6 +525,15 @@ namespace space
             if (inViewport(point))
             {
                 circle(point, std::max(0.7, particle._life / particle._maximumLife * 3.0), particle._color);
+            }
+        }
+
+        // Blokovske eksplozije asteroida prikazujemo samo u rezimu kontrole broda (freeroam)
+        if (_view._visibility._asteroids && !_view._map && world.dockedPort() < 0)
+        {
+            for (const auto& explosion : world.asteroidExplosions())
+            {
+                drawAsteroidExplosion(explosion);
             }
         }
 
@@ -408,6 +601,299 @@ namespace space
 
     }
 
+    //zad 1
+    void Scene::drawRadar(const World& world)
+    {
+        constexpr double RadarRadius = 85.0;
+        constexpr double DetectionRange = 1000.0;
+        Vec2 center
+        {
+            _viewportWidth - RadarRadius - 24.0,
+            FlightTop + RadarRadius + 24.0
+        };
+
+        circle(center, RadarRadius, colors::Background);
+        circle(center, RadarRadius, colors::Green, false, 1.5);
+
+        
+        circle(center, RadarRadius * 0.5, colors::Orbit, false, 1.0);
+
+        const Vec2 playerPosition = world.player()._position;
+
+        auto radarPosition = [&](Vec2 position, Vec2& result) -> bool
+            {
+                Vec2 offset = position - playerPosition;
+                double distanceFromPlayer = offset.length();
+
+                if (distanceFromPlayer > DetectionRange)
+                {
+                    return false;
+                }
+
+                result = center + offset / DetectionRange * RadarRadius;
+                return true;
+            };
+
+        for (const auto& body : world.bodies())
+        {
+            Vec2 point;
+            if (radarPosition(body._position, point))
+            {
+                circle(point, 3.0, colors::Gold);
+            }
+        }
+
+
+        if (_view._visibility._asteroids && !_view._map && world.dockedPort() < 0)
+        {
+            for (const auto& asteroid : world.asteroids())
+            {
+                Vec2 point;
+                if (radarPosition(asteroid._position, point))
+                {
+                    circle(point, 2.0, colors::Gray);
+                }
+            }
+        }
+
+        
+        for (const auto& ship : world.ships())
+        {
+            Vec2 point;
+            if (radarPosition(ship._position, point))
+            {
+                std::uint32_t color = colors::Cyan;
+
+                if (ship._faction == Faction::Pirate)
+                {
+                    color = colors::Red;
+                }
+
+                circle(point, 3.0, color);
+            }
+        }
+
+        
+        circle(center, 4.0, colors::White);
+    }
+
+    // Crtanje pokretnog asteroida sa piksel/blokovskom vatrom i vatrenim tragom
+    void Scene::drawAsteroid(const Asteroid& rock, int index, double time)
+    {
+        Vec2 point = worldToScreen(rock._position);
+        double speed = rock._velocity.length();
+        double speedNorm = std::clamp(
+            (speed - config::AsteroidMinSpeed) / (config::AsteroidMaxSpeed - config::AsteroidMinSpeed),
+            0.0,
+            1.0);
+        Vec2 forward = speed > 0.01 ? rock._velocity / speed : Vec2{ 1.0, 0.0 };
+        Vec2 back = forward * -1.0;
+        Vec2 side{ -forward._y, forward._x };
+
+        auto drawBlock = [&](Vec2 center, double size, std::uint32_t color)
+        {
+            double half = size * 0.5;
+            if (center._x + half < 0.0 || center._x - half > _viewportWidth
+                || center._y + half < FlightTop || center._y - half > _view._height - FooterHeight)
+            {
+                return;
+            }
+            rectangle(center._x - half, center._y - half, size, size, color);
+        };
+
+        // Na sistemskoj mapi asteroidi su skriveni
+        if (_view._map)
+        {
+            return;
+        }
+
+        double screenRadius = std::max(3.5, rock._radius * _scale);
+        double trailLength = screenRadius * (2.8 + speedNorm * 4.2);
+        double cullMargin = trailLength + screenRadius * 2.0 + 18.0;
+        if (point._x < -cullMargin || point._x > _viewportWidth + cullMargin
+            || point._y < FlightTop - cullMargin || point._y > _view._height - FooterHeight + cullMargin)
+        {
+            return;
+        }
+
+        // Kvantizovani koraci daju karakteristican retro/piksel treptaj plamena
+        int frame = static_cast<int>(std::floor(time * (14.0 + speedNorm * 8.0))) + index * 17;
+        double pixel = std::max(2.4, screenRadius * 0.44);
+
+        // 1. Odvojene varnice i zar na kraju vatrenog repa
+        int sparkCount = 2 + static_cast<int>(std::round(speedNorm * 2.0));
+        for (int e = 0; e < sparkCount; ++e)
+        {
+            double drift = std::fmod(time * (1.8 + speedNorm * 1.4) + blockNoise(index, e, 91), 1.0);
+            double dist = screenRadius * 0.8 + trailLength * (0.65 + 0.85 * drift);
+            double sway = (blockNoise(index, e, frame / 2) - 0.5) * screenRadius * (1.1 + 0.5 * drift);
+            Vec2 emberPos = point + back * dist + side * sway;
+            double emberSize = std::max(1.8, pixel * (0.58 - 0.25 * drift));
+            drawBlock(emberPos, emberSize, drift < 0.45 ? colors::FireOrange : colors::FireEmber);
+        }
+
+        // 2. Blokovski vatreni trag suprotno od vektora brzine (od repa ka jezgru)
+        int segments = 6 + static_cast<int>(std::round(speedNorm * 5.0));
+        for (int s = segments - 1; s >= 0; --s)
+        {
+            double u = static_cast<double>(s + 1) / static_cast<double>(segments);
+            double jitterLong = (blockNoise(index, s, frame) - 0.5) * pixel * 0.7;
+            double jitterLat = (blockNoise(index, s + 31, frame) - 0.5) * screenRadius * (0.65 - 0.35 * u);
+            double pulse = 0.82 + 0.36 * blockNoise(index, s + 67, frame);
+            double dist = screenRadius * 0.45 + u * trailLength + jitterLong;
+            double size = std::max(2.0, pixel * (1.35 - 0.78 * u) * pulse * (0.9 + 0.25 * speedNorm));
+
+            std::uint32_t color = colors::FireEmber;
+            if (u < 0.24)
+            {
+                color = colors::FireYellow;
+            }
+            else if (u < 0.52)
+            {
+                color = colors::FireOrange;
+            }
+            else if (u < 0.80)
+            {
+                color = colors::FireRed;
+            }
+
+            drawBlock(point + back * dist + side * jitterLat, size, color);
+
+            // Brzi asteroidi dobijaju siri, nazubljeni dvostruki plamen u prednjem dijelu traga
+            if (u < 0.62)
+            {
+                double sideSign = (s % 2 == 0) ? 1.0 : -1.0;
+                double flareOffset = screenRadius * (0.35 + 0.32 * speedNorm) * (1.0 - 0.55 * u) * sideSign;
+                double flareSize = std::max(1.8, size * (0.62 + 0.25 * speedNorm));
+                drawBlock(point + back * (dist + pixel * 0.15) + side * flareOffset, flareSize,
+                    u < 0.32 ? colors::FireOrange : colors::FireRed);
+            }
+        }
+
+        // 3. Treperava blokovska vatrena aura oko tijela asteroida
+        for (int k = 0; k < 8; ++k)
+        {
+            double theta = static_cast<double>(k) * (Pi * 0.25);
+            Vec2 dir = direction(theta);
+            double frontBias = std::max(0.0, dot(dir, forward));
+            double flicker = blockNoise(index, k + 113, frame);
+            double reach = screenRadius * (0.72 + 0.34 * flicker + 0.14 * speedNorm * frontBias);
+            double auraSize = std::max(2.2, pixel * (0.82 + 0.42 * flicker + 0.18 * speedNorm));
+            std::uint32_t auraColor = (frontBias > 0.45 || flicker > 0.62) ? colors::FireOrange : colors::FireRed;
+            drawBlock(point + dir * reach, auraSize, auraColor);
+        }
+
+        double heading = std::atan2(forward._y, forward._x);
+        for (int k = 0; k < 5; ++k)
+        {
+            double theta = heading + (static_cast<double>(k) - 2.0) * 0.72;
+            double flicker = blockNoise(index, k + 157, frame);
+            double reach = screenRadius * (0.55 + 0.24 * flicker);
+            double hotSize = std::max(2.0, pixel * (0.72 + 0.30 * flicker));
+            drawBlock(point + direction(theta) * reach, hotSize, colors::FireYellow);
+        }
+
+        // 4. Rotirajuce piksel-kamenito jezgro asteroida sa usijanim prednjim rubom
+        drawBlock(point, screenRadius * 1.48, colors::DarkPanel);
+        drawBlock(point, screenRadius * 1.24, colors::Gray);
+        for (int f = 0; f < 3; ++f)
+        {
+            double facetAngle = rock._angle + static_cast<double>(f) * (2.0 * Pi / 3.0);
+            Vec2 facetPos = point + direction(facetAngle) * (screenRadius * 0.34);
+            drawBlock(facetPos, std::max(2.0, screenRadius * 0.56), f == 0 ? colors::Brown : colors::Gray);
+        }
+        drawBlock(point + direction(rock._angle + 1.1) * (screenRadius * 0.22), std::max(1.6, screenRadius * 0.34), colors::DarkPanel);
+
+        double noseFlicker = 0.85 + 0.30 * blockNoise(index, 211, frame);
+        drawBlock(point + forward * (screenRadius * 0.62), std::max(2.0, pixel * (0.56 + 0.22 * speedNorm) * noseFlicker), colors::FireCore);
+    }
+
+    // Blokovska/piksel eksplozija pri unistenju asteroida sudarom ili laserom
+    void Scene::drawAsteroidExplosion(const AsteroidExplosion& explosion)
+    {
+        if (_view._map || explosion._life <= 0.0 || explosion._maximumLife <= 0.0)
+        {
+            return;
+        }
+
+        Vec2 point = worldToScreen(explosion._position);
+        double screenRadius = std::max(5.0, explosion._radius * _scale);
+        double maxReach = screenRadius * 4.2 + 20.0;
+        if (point._x < -maxReach || point._x > _viewportWidth + maxReach
+            || point._y < FlightTop - maxReach || point._y > _view._height - FooterHeight + maxReach)
+        {
+            return;
+        }
+
+        auto drawBlock = [&](Vec2 center, double size, std::uint32_t color)
+        {
+            double half = size * 0.5;
+            if (center._x + half < 0.0 || center._x - half > _viewportWidth
+                || center._y + half < FlightTop || center._y - half > _view._height - FooterHeight)
+            {
+                return;
+            }
+            rectangle(center._x - half, center._y - half, size, size, color);
+        };
+
+        double t = std::clamp(1.0 - explosion._life / explosion._maximumLife, 0.0, 1.0);
+        double ease = 1.0 - (1.0 - t) * (1.0 - t);
+        double pixel = std::max(2.6, screenRadius * 0.48);
+
+        // 1. Centralni bljesak na pocetku eksplozije
+        if (t < 0.35)
+        {
+            double flashScale = 1.0 - t / 0.35;
+            double flashSize = std::max(3.0, screenRadius * (1.1 + 0.9 * flashScale));
+            drawBlock(point, flashSize, colors::FireYellow);
+            drawBlock(point, flashSize * 0.62, colors::FireCore);
+        }
+
+        // 2. Sireci prsten blokova vatre (zuta -> narandzasta -> crvena -> zar)
+        if (t < 0.88)
+        {
+            std::uint32_t ringColor = colors::FireEmber;
+            if (t < 0.22)
+            {
+                ringColor = colors::FireCore;
+            }
+            else if (t < 0.46)
+            {
+                ringColor = colors::FireYellow;
+            }
+            else if (t < 0.70)
+            {
+                ringColor = colors::FireOrange;
+            }
+            else
+            {
+                ringColor = colors::FireRed;
+            }
+
+            for (int k = 0; k < 10; ++k)
+            {
+                double baseAngle = static_cast<double>(k) * (2.0 * Pi / 10.0);
+                double angleJitter = (blockNoise(explosion._seed, k, 17) - 0.5) * 0.35;
+                double speedJitter = 0.75 + 0.55 * blockNoise(explosion._seed, k, 43);
+                double dist = screenRadius * (0.35 + 2.35 * ease * speedJitter);
+                double size = std::max(2.0, pixel * (1.45 - 1.15 * t) * (0.8 + 0.4 * blockNoise(explosion._seed, k, 71)));
+                std::uint32_t color = (k % 2 == 0) ? ringColor : (t < 0.55 ? colors::FireOrange : colors::FireRed);
+                drawBlock(point + direction(baseAngle + angleJitter) * dist, size, color);
+            }
+        }
+
+        // 3. Razbacani piksel-komadi stijene i varnice
+        for (int d = 0; d < 8; ++d)
+        {
+            double angle = static_cast<double>(d) * (2.0 * Pi / 8.0) + blockNoise(explosion._seed, d, 109) * 0.5;
+            double speedJitter = 0.8 + 0.7 * blockNoise(explosion._seed, d, 137);
+            double dist = screenRadius * (0.45 + 3.25 * ease * speedJitter);
+            double size = std::max(1.8, pixel * (0.95 - 0.75 * t));
+            std::uint32_t color = (d % 3 == 0) ? colors::Gray : ((d % 3 == 1) ? colors::Brown : colors::FireEmber);
+            drawBlock(point + direction(angle) * dist, size, color);
+        }
+    }
+
     // Svako nebesko tijelo prikazujemo jednim krugom
     void Scene::drawBody(const Body& body, int index)
     {
@@ -429,12 +915,31 @@ namespace space
         }
 
         // Kontura sigurne zone prikazuje prostor u kojem je pucanje zabranjeno
-        if (body._port >= 0 && !_view._map)
+        if (_view._visibility._safeZones && body._port >= 0 && !_view._map)
         {
             circle(center, (body._radius + config::SafeZoneRadius) * _scale, colors::SafeZone, false);
         }
 
         circle(center, radius, body._color);
+
+        if (distance(_view._mouse, center) <= radius + 6.0)         //dodao vedad za hover planete
+        {
+            std::vector<std::string> lines;
+            lines.push_back(body._name);
+
+            if (body._port >= 0)
+            {
+                lines.push_back(
+                    std::string("Port: ") + World::portName(body._port));
+                lines.push_back(body._port == CasinoPort ? "Blackjack casino / Safe zone" : "Safe zone");
+            }
+            else
+            {
+                lines.push_back("No port services");
+            }
+
+            setTooltip(_view._mouse, std::move(lines));
+        }
 
         if (index == 0)
         {
@@ -445,7 +950,7 @@ namespace space
         bool selected = index == _view._selectedBody;
         if (selected)
         {
-            circle(center, radius + 9.0, colors::Green, false, 1.2);
+            corners(center, radius + 9.0, colors::Green);
         }
 
         if (body._port >= 0)
@@ -466,10 +971,18 @@ namespace space
             {
                 labelColor = colors::LightGray;
             }
-            text(center._x + radius + 13.0, labelY, body._name, labelColor, _view._map ? 11 : 12);
+
+			std::string label = body._name;
+            if (selected) {
+                label += " " + std::to_string(int(distance(body._position, _playerPosition))) + " u";
+            }
+
+            text(center._x + radius + 13.0, labelY, label, labelColor, _view._map ? 11 : 12);
             if (body._port >= 0 && !_view._map)
             {
-                text(center._x + radius + 13.0, labelY + 18.0, "PORT / SAFE ZONE", colors::Muted, 10);
+                text(center._x + radius + 13.0, labelY + 18.0,
+                    body._port == CasinoPort ? "CASINO / BLACKJACK" : "PORT / SAFE ZONE",
+                    body._port == CasinoPort ? colors::Gold : colors::Muted, 10);
             }
         }
     }
@@ -522,6 +1035,23 @@ namespace space
         else if (ship._faction == Faction::Merchant)
         {
             size = 16.0;
+        }
+
+        //dodao vedo hover za brod
+        if (distance(_view._mouse, point) <= size + 7.0)
+        {
+            const int hullPercent = static_cast<int>(std::round(
+                100.0 * ship._hull / config::MaximumHull));
+
+            std::vector<std::string> lines;
+            lines.push_back(ship._name);
+            lines.push_back(
+                std::string("Faction: ") + World::factionName(ship._faction));
+            lines.push_back("Hull: " + std::to_string(hullPercent) + "%");
+            lines.push_back(
+                "Shield: " + std::to_string(static_cast<int>(std::round(ship._shield))));
+
+            setTooltip(_view._mouse, std::move(lines));
         }
 
 
@@ -597,6 +1127,8 @@ namespace space
         polygon({ frontPoint, leftWing, rearCenter, rightWing }, color);
 
 
+
+
         // ------------------------------------------------------------
         // 7. Dodatni detalji broda
         // ------------------------------------------------------------
@@ -643,9 +1175,14 @@ namespace space
         // 9. Oznaka broda koji se nalazi u luci
         // ------------------------------------------------------------
 
-        else if (ship._dwell > 0.0 && !_view._map)
+        else if (_view._visibility._shipNames && ship._dwell > 0.0 && !_view._map)
         {
             text(point._x + size + 8.0, point._y - 8.0, "DOCKED", colors::Green, 10);
+        }
+
+        if (!player && _view._visibility._shipNames && !_view._map)
+        {
+            text(point._x + size + 8.0, point._y + 10.0, ship._name, colors::Muted, 10);
         }
 
 
@@ -656,28 +1193,55 @@ namespace space
         else if (ship._id == _view._selectedShip)
         {
             // Krug oko odabranog broda
-            circle(point, size + 7.0, color, false);
+            corners(point, size + 7.0, color);
 
             // Naziv odabranog broda
-            text(point._x + size + 10.0, point._y - 18.0, ship._name, color, 12);
-
+            std::string label = ship._name + " " + std::to_string(int(distance(ship._position, _playerPosition))) + " u";
+            text(point._x + size + 10.0, point._y - 18.0, label, color, 12);
+        }
+        if (!_view._map) {
             // Pozicija i dimenzije indikatora ostecenja broda
             constexpr double BarWidth = 44.0;
             constexpr double BarHeight = 3.0;
 
+            double hullMaximum = ship._faction == Faction::Pirate ? config::PirateHull : config::MaximumHull;
+
+            double shieldMaxiumum = config::NpcShield;
+            if (player) {
+                shieldMaxiumum = _shieldMaxium;
+            }
+            else if (ship._faction == Faction::Patrol) {
+                shieldMaxiumum = config::PatrolShield;
+            }
+
             double barX = point._x - BarWidth * 0.5;
-            double barY = point._y + size + 10.0;
+            double barYhull = point._y + size + 10.0;
+            double barYshield = barYhull + BarHeight + 2.0;
 
             // Popunjeni dio indikatora proporcionalan je stanju trupa
             double hullRatio = ship._hull / config::MaximumHull;
+            double shieldRatio = ship._shield / shieldMaxiumum;
             double filledWidth = BarWidth * hullRatio;
 
             // Pozadina indikatora
-            rectangle(barX, barY, BarWidth, BarHeight, colors::Button);
+            rectangle(barX, barYhull, BarWidth, BarHeight, colors::Button);
+            rectangle(barX, barYshield, BarWidth, BarHeight, colors::Button);
 
             // Popunjeni dio indikatora
-            rectangle(barX, barY, filledWidth, BarHeight, color);
+            rectangle(barX, barYhull, BarWidth * hullRatio, BarHeight, hullRatio < 0.3 ? colors::Red : colors::Green);
+            rectangle(barX, barYshield, BarWidth * shieldRatio, BarHeight, colors::Blue);
         }
     }
-
+    void Scene::corners(Vec2 center, double half, std::uint32_t color) {
+        constexpr double Lenght = 6.0;
+        for(double x : {-1.0, 1.0}) {
+            for(double y : {-1.0, 1.0}) {
+                Vec2 start = center + Vec2{x * half, y * half};
+                Vec2 end = start + Vec2{-x * Lenght, 0};
+                line(start, end, color, 1.5);
+                end = start + Vec2{0, -y * Lenght};
+                line(start, end, color, 1.5);
+            }
+        }
+    }
 }

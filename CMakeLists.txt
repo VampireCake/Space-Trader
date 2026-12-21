@@ -54,6 +54,8 @@ add_library(SpaceTraderCore STATIC
     src/core/Traffic.cpp
     src/core/Economy.cpp
     src/core/Persistence.cpp
+    src/core/BlackjackGame.h
+    src/core/BlackjackGame.cpp
 )
 target_include_directories(SpaceTraderCore PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 
@@ -61,6 +63,11 @@ add_executable(SpaceTraderCanvas
     src/main.cpp
     src/ui/Scene.h
     src/ui/Scene.cpp
+    src/ui/VisibilityOptions.h
+    src/ui/PauseMenu.h
+    src/ui/PauseMenu.cpp
+    src/ui/CasinoView.h
+    src/ui/CasinoView.cpp
     src/ui/Panels.cpp
     src/ui/Controller.h
     src/ui/Controller.cpp
