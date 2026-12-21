@@ -70,6 +70,7 @@ struct Ship
     double _hull = config::MaximumHull;
     double _shield = config::BaseShield;
     double _cooldown = 0.0;
+    double _spreadCooldown = 0.0;//Din
     double _respawn = 0.0;
     double _hitTime = 0.0;
     int _destination = 0;
@@ -80,6 +81,12 @@ struct Ship
    
 };
 
+enum WeaponType
+{
+    Cannon,
+    Spread
+};
+
 struct Shot
 {
     Vec2 _position;
@@ -88,6 +95,7 @@ struct Shot
     int _owner = 0;
     Faction _faction = Faction::Player;
     double _damage = 12.0;
+    WeaponType _weapon = WeaponType::Cannon;
 };
 
 struct Particle
@@ -149,6 +157,7 @@ struct Input
     bool _right = false;
     bool _boost = false;
     bool _fire = false;
+    bool _spreadFire = false;//Din
 };
 
 class World
@@ -273,6 +282,7 @@ private:
     void updateEconomy(double delta);
     void steer(Ship& ship, Vec2 destination, double speed, double delta);
     void fire(Ship& ship);
+    void spreadFire(Ship& ship);//Din
     void hit(Ship& ship, double damage, int attacker);
     void destroy(Ship& ship);
     void burst(Vec2 position, std::uint32_t color, int count);

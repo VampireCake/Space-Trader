@@ -116,6 +116,9 @@ namespace space
                 // Pucanje traje dok je pritisnuta barem jedna od dvije tipke
                 _input._fire = pressed || _held[static_cast<unsigned char>(' ')] || _held[static_cast<unsigned char>('j')];
                 return;
+            case 'q'://Din
+                _input._spreadFire = pressed;
+                return;
             }
         }
 

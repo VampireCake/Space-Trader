@@ -112,7 +112,7 @@ namespace space
     }
 
     // Dodavanje teksta sa pozicijom bojom i velicinom fonta
-    void Scene::text(double x, double y, const std::string& value, std::uint32_t color, int size)
+    void Scene::text(double x, double y, const std::string& value, std::uint32_t color, int size, bool centered)//Din
     {
         DrawCommand command;
         command._kind = Primitive::Text;
@@ -120,6 +120,20 @@ namespace space
         command._text = value;
         command._color = color;
         command._fontSize = size;
+        command._centeredText = centered;
+        _commands.push_back(std::move(command));
+    }
+
+    void Scene::arc(double x, double y, double radius, double startAngle, double endAngle, std::uint32_t color, bool filled, double width)//Din
+    {
+        DrawCommand command;
+        command._kind = Primitive::Arc;
+        command._position = { x, y };
+        command._radius = radius;
+        command._color = color;
+        command._filled = filled;
+        command._width = width;
+        command._extent = { startAngle, endAngle };
         _commands.push_back(std::move(command));
     }
 	//Iscrtavanje tooltipa uz planete
@@ -489,6 +503,13 @@ namespace space
                     length = 23.0;
                     width = 2.0;
                     color = colors::Gold;
+                    if (shot._weapon == WeaponType::Spread)
+                    {
+                        // Posebna obrada za spread projektile
+                        length = 30.0;
+                        width = 5.0;
+                        color = colors::Violet;
+                    }
                 }
                 else if (shot._faction == Faction::Pirate)
                 {
