@@ -30,7 +30,8 @@ namespace space
         Circle,
         Line,
         Polygon,
-        Text
+        Text,
+        Arc//Din
     };
 
     // Jedna naredba opisuje oblik ili tekst bez zavisnosti od natID biblioteke
@@ -47,6 +48,7 @@ namespace space
         std::vector<Vec2> _points;
         std::string _text;
         int _fontSize = 13;
+        bool _centeredText = false;//Din
     };
 
     // Zona klika povezuje pravougaonik ili krug na ekranu sa identifikatorom akcije
@@ -215,7 +217,8 @@ namespace space
         void circle(Vec2 center, double radius, std::uint32_t color, bool filled = true, double width = 1.0);
         void line(Vec2 first, Vec2 second, std::uint32_t color, double width = 1.0);
         void polygon(const std::vector<Vec2>& points, std::uint32_t color);
-        void text(double x, double y, const std::string& value, std::uint32_t color = colors::Text, int size = 13);
+        void text(double x, double y, const std::string& value, std::uint32_t color = colors::Text, int size = 13, bool centered = false);
+        void arc(double x, double y, double radius, double startAngle, double endAngle, std::uint32_t color, bool filled = true, double width = 1.0);//Din
         void button(double x, double y, double width, const std::string& label, int action, bool active = false, bool enabled = true);
         void slider(double x, double y, double width, double value, double minValue, double maxValue, bool enabled = true);  //dodao Vedo
         void gauge(double x, double y, double width, const std::string& label, double fraction, std::uint32_t color);
@@ -234,5 +237,6 @@ namespace space
         void drawTrace(const World& world); // ------ GAMER MUKI ------
         //zad 1
 		void drawRadar(const World& world);
+        void drawSpeedometer(double speed);//Din
     };
 }
