@@ -8,12 +8,14 @@
 #include <deque>
 #include <string>
 #include <vector>
+#include <deque>
 
 namespace space
 {
 constexpr double Pi = 3.14159265358979323846;
 constexpr int GoodsCount = 5;
-constexpr int PortCount = 5;
+constexpr int PortCount = 6;
+constexpr int CasinoPort = 5;
 
 struct Vec2
 {
@@ -68,6 +70,7 @@ struct Ship
     double _hull = config::MaximumHull;
     double _shield = config::BaseShield;
     double _cooldown = 0.0;
+    double _spreadCooldown = 0.0;//Din
     double _respawn = 0.0;
     double _hitTime = 0.0;
     int _destination = 0;
@@ -75,6 +78,13 @@ struct Ship
     double _dwell = 0.0;
     bool _thrusting = false;
     int _lastAttacker = -1;
+   
+};
+
+enum WeaponType
+{
+    Cannon,
+    Spread
 };
 
 struct Shot
@@ -85,6 +95,7 @@ struct Shot
     int _owner = 0;
     Faction _faction = Faction::Player;
     double _damage = 12.0;
+    WeaponType _weapon = WeaponType::Cannon;
 };
 
 struct Particle
@@ -107,7 +118,20 @@ struct Salvage
 struct Asteroid
 {
     Vec2 _position;
+    Vec2 _velocity;
     double _radius = 0.0;
+    double _angle = 0.0;
+    double _spin = 0.0;
+};
+
+struct AsteroidExplosion
+{
+    Vec2 _position;
+    Vec2 _velocity;
+    double _radius = 8.0;
+    double _life = 0.0;
+    double _maximumLife = 0.48;
+    int _seed = 0;
 };
 
 struct Market
@@ -133,6 +157,7 @@ struct Input
     bool _right = false;
     bool _boost = false;
     bool _fire = false;
+    bool _spreadFire = false;//Din
 };
 
 class World
@@ -156,9 +181,13 @@ public:
     void upgrade(int type);
     void acceptContract();
     void emergencyTow();
+    void trace(int n);
+    void setAsteroidsActive(bool active);
     bool save(const std::string& path);
     bool load(const std::string& path);
     void message(const std::string& text);
+    bool adjustCredits(int delta);
+    
 
     const Ship& player() const;
     const std::vector<Body>& bodies() const;
@@ -169,12 +198,15 @@ public:
     const std::vector<Particle>& particles() const;
     const std::vector<Salvage>& salvage() const;
     const std::vector<Asteroid>& asteroids() const;
+    const std::vector<AsteroidExplosion>& asteroidExplosions() const;
     const std::deque<std::string>& log() const;
     const std::array<int, GoodsCount>& cargo() const;
     const Contract& contract() const;
     const Market& market(int port) const;
+    const std::deque <Vec2>& GetTraces() const;
     int credits() const;
     int dockedPort() const;
+    bool isDockedAtCasino() const;
     int tradingPartner() const;
     int reputation() const;
     int kills() const;
@@ -182,8 +214,11 @@ public:
     int cargoCapacity() const;
     int level(int type) const;
     int upgradePrice(int type) const;
+    double remainingboost() const;
     double fuel() const;
     double time() const;
+    double asteroidTime() const;
+    bool asteroidsActive() const;
     double shieldMaximum() const;
     bool autopilot() const;
     Vec2 course() const;
@@ -202,6 +237,8 @@ public:
 
 private:
     Ship _player;
+    
+    std::deque<Vec2> _traces; // DODATAK MUKI
     std::vector<Body> _bodies;
 	std::vector<Body> _megaBodies;
     std::vector<Body> _jumpGates;
@@ -210,6 +247,7 @@ private:
     std::vector<Particle> _particles;
     std::vector<Salvage> _salvage;
     std::vector<Asteroid> _asteroids;
+    std::vector<AsteroidExplosion> _asteroidExplosions;
     std::deque<std::string> _log;
     std::array<Market, PortCount> _markets;
     std::array<int, GoodsCount> _cargo{};
@@ -217,15 +255,21 @@ private:
     Contract _contract;
     std::uint32_t _random = 1;
     double _time = 0.0;
+    double _asteroidTime = 0.0;
     double _fuel = config::MaximumFuel;
     double _marketClock = 0.0;
     double _grace = config::StartingGrace;
+    double _remainingboost = config::BoostDuration; // DODATAK MUKI 
+    double _boostcooldown = config::BoostCooldown; // DODATAK MUKI 
+    double _lasttimeused = 0.0; // DODATAK MUKI 
+    int _traceStepCounter = 0.0; // MUKISTOR
     int _credits = config::StartingCredits;
     int _dockedPort = 0;
     int _partner = -1;
     int _reputation = 0;
     int _kills = 0;
     bool _autopilot = false;
+    bool _asteroidsActive = true;
     Vec2 _course;
     int _courseBody = -1;
     bool _won = false;
@@ -238,6 +282,12 @@ private:
     void updateOrbits();
     void updateMegaOrbits();
     void createTraffic();
+    void createAsteroids();
+    void updateAsteroids(double delta);
+    void destroyAsteroid(Asteroid& rock);
+    void respawnAsteroid(Asteroid& rock);
+    bool asteroidSpotSafe(Vec2 position, double radius, double playerClearance) const;
+    Vec2 randomAsteroidVelocity(double radius);
     void updatePlayer(double delta, const Input& input);
     void updateTraffic(double delta);
     void updateCombat(double delta);
@@ -245,6 +295,7 @@ private:
     void updateEconomy(double delta);
     void steer(Ship& ship, Vec2 destination, double speed, double delta);
     void fire(Ship& ship);
+    void spreadFire(Ship& ship);//Din
     void hit(Ship& ship, double damage, int attacker);
     void destroy(Ship& ship);
     void burst(Vec2 position, std::uint32_t color, int count);
@@ -255,5 +306,7 @@ private:
     void finishContract();
     void rebuildMarkets();
     bool readSave(const std::string& path);
+    void rechargeBoost(double delta);
+    
 };
 }

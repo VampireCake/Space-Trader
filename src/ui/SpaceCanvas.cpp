@@ -27,7 +27,7 @@ std::string SpaceCanvas::savePath()
 
 // Konstruktor odredjuje vrste ulaznih dogadjaja koje Canvas prima
 SpaceCanvas::SpaceCanvas() 
-    : gui::Canvas({gui::InputDevice::Event::Keyboard, gui::InputDevice::Event::PrimaryClicks, gui::InputDevice::Event::SecondaryClicks, gui::InputDevice::Event::CursorMove})
+    : gui::Canvas({gui::InputDevice::Event::Keyboard, gui::InputDevice::Event::PrimaryClicks, gui::InputDevice::Event::SecondaryClicks, gui::InputDevice::Event::CursorMove, gui::InputDevice::Event::CursorDrag})
     , _controller(savePath())
     , _lastFrame(std::chrono::steady_clock::now())
 {
@@ -182,10 +182,39 @@ void SpaceCanvas::paint(const DrawCommand& command)
         break;
     }
 
-    case Primitive::Text:
+    case Primitive::Text://Din-editovano
         // Tekst se crta na zadanoj poziciji koristeci odgovarajuci font
-        gui::DrawableString::draw(command._text.c_str(), command._text.size(), point, font(command._fontSize), native);
+    {
+        const gui::Font* textFont = font(command._fontSize);
+        gui::Point textPoint = point;
+
+        if (command._centeredText)
+        {
+            gui::Size textSize;
+            textFont->measureString(command._text.c_str(),
+                command._text.size(), textSize);
+            textPoint.x -= textSize.width / 2.0;
+        }
+
+        gui::DrawableString::draw(command._text.c_str(), command._text.size(),
+            textPoint, textFont, native);
         break;
+    }
+
+    case Primitive::Arc://Din
+    {
+        gui::Shape shape;//Crtanje luka moze biti ispunjeno bojom ili nacrtano samo kao kontura
+        shape.createArc(gui::Circle(point, command._radius), static_cast<float>(command._extent._x), static_cast<float>(command._extent._y), static_cast<td::BYTE>(command._width));
+        if (command._filled)
+        {
+            shape.drawWire(native);
+        }
+        else
+        {
+            shape.drawWire(native);
+        }
+        break;
+    }
     }
 }
 
@@ -291,7 +320,12 @@ Vec2 SpaceCanvas::pointerPosition(const gui::InputDevice& device) const
 void SpaceCanvas::onPrimaryButtonPressed(const gui::InputDevice& device)
 {
     setFocus();
-    _controller.click(pointerPosition(device), false);
+    _controller.beginMapDrag(pointerPosition(device));
+}
+
+void SpaceCanvas::onPrimaryButtonReleased(const gui::InputDevice& device)
+{
+    _controller.endMapDrag();
 }
 
 // Desni klik zadaje cilj navigacije
@@ -305,5 +339,10 @@ void SpaceCanvas::onSecondaryButtonPressed(const gui::InputDevice& device)
 void SpaceCanvas::onCursorMoved(const gui::InputDevice& device)
 {
     _controller.pointer(pointerPosition(device));
+}
+
+void SpaceCanvas::onCursorDragged(const gui::InputDevice& device)
+{
+    _controller.updateMapDrag(pointerPosition(device));
 }
 }

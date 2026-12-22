@@ -27,8 +27,10 @@ namespace space
         bool onKeyPressed(const gui::Key& key) override;
         bool onKeyReleased(const gui::Key& key) override;
         void onPrimaryButtonPressed(const gui::InputDevice& device) override;
+        void onPrimaryButtonReleased(const gui::InputDevice& device) override;
         void onSecondaryButtonPressed(const gui::InputDevice& device) override;
         void onCursorMoved(const gui::InputDevice& device) override;
+        void onCursorDragged(const gui::InputDevice& device) override;
         void onFocusOut() override;
 
     private:

@@ -14,6 +14,7 @@ namespace space
         
         _view._camera = _world.player()._position;
         _view._map = true;
+        _world.setAsteroidsActive(false);
     }
 
     void Controller::interstellar(int destination)
@@ -55,7 +56,7 @@ namespace space
     // Provjeravamo da li su rucne komande leta trenutno dozvoljene
     bool Controller::flightBlocked() const
     {
-        return _view._paused || _view._help || _view._confirmation != 0 || _view._market;
+        return _view._paused || _view._help || _view._confirmation != 0 || _view._market || _view._casino;
     }
 
     // Azuriranje se poziva iz svakog ciklusa iscrtavanja
@@ -70,12 +71,18 @@ namespace space
         // Ogranicenje vremena sprjecava veliki skok nakon zastoja programa
         if (!_view._paused && !_view._help && _view._confirmation == 0)
         {
+            _world.setAsteroidsActive(!_view._map && !_view._market && !_view._casino);
+            if (_view._casino)
+            {
+                _casinoAnim.update(elapsed);
+            }
+
             _accumulator += std::min(elapsed, 0.15);
             constexpr double fixedStep = config::FixedStep;
             while (_accumulator >= fixedStep)
             {
-                // Market prozor ne zaustavlja svijet ali blokira rucne komande leta
-                _world.step(fixedStep, _view._market ? Input{} : _input);
+                // Market i Casino prozor ne zaustavljaju svijet ali blokiraju rucne komande leta
+                _world.step(fixedStep, (_view._market || _view._casino) ? Input{} : _input);
                 _accumulator -= fixedStep;
 
                 checkJump();
@@ -86,8 +93,11 @@ namespace space
             _accumulator = 0.0;
         }
 
-        // Kamera postepeno prati igraca umjesto trenutnog skoka na novu poziciju
-        _view._camera += (_world.player()._position - _view._camera) * (1.0 - std::exp(-std::min(elapsed, 0.15) * 8.0));
+        // Kamera prati igraca samo u lokalnom prikazu; sistemska mapa se pomjera misem.
+        if (!_view._map && !_draggingMap)
+        {
+            _view._camera += (_world.player()._position - _view._camera) * (1.0 - std::exp(-std::min(elapsed, 0.15) * 8.0));
+        }
     }
 
     // Logicke dimenzije nikad nisu manje od prostora potrebnog za interfejs
@@ -101,6 +111,9 @@ namespace space
     {
         _input = {};
         _held.fill(false);
+        _draggingMap = false;
+        _mapWasDragged = false;
+        _view._mouseDown = false;
     }
 
     // Gubitak fokusa zaustavlja igru i sprjecava zaglavljivanje komandi
@@ -143,6 +156,9 @@ namespace space
                 // Pucanje traje dok je pritisnuta barem jedna od dvije tipke
                 _input._fire = pressed || _held[static_cast<unsigned char>(' ')] || _held[static_cast<unsigned char>('j')];
                 return;
+            case 'q'://Din
+                _input._spreadFire = pressed;
+                return;
             }
         }
 
@@ -153,13 +169,52 @@ namespace space
 
         if (code == 27 && !repeated)
         {
-            action(ClosePanel);
+            if (_view._paused)
+            {
+                action(Resume);
+            }
+            else if (_view._casino)
+            {
+                action(CasinoClose);
+            }
+            else
+            {
+                action(ClosePanel);
+            }
             return;
         }
 
         // Jednokratne akcije izvrsavamo samo pri prvom pritisku tipke
         if (repeated || _view._confirmation != 0)
         {
+            return;
+        }
+
+        if (_view._casino && !_view._paused)
+        {
+            switch (code)
+            {
+            case ' ':
+            case '\r':
+            case '\n':
+                action(CasinoDeal);
+                break;
+            case 'h':
+                action(CasinoHit);
+                break;
+            case 's':
+                action(CasinoStand);
+                break;
+            case 'd':
+                action(CasinoDouble);
+                break;
+            case 'p':
+                action(CasinoSplit);
+                break;
+            case 'c':
+                action(CasinoClose);
+                break;
+            }
             return;
         }
 
@@ -170,6 +225,9 @@ namespace space
 
         switch (code)
         {
+        case 't':
+            action(Trace);
+            break;
         case 'm':
             action(Map);
             break;
@@ -181,6 +239,12 @@ namespace space
             break;
         case 'e':
             action(Dock);
+            break;
+        case 'c':
+            if (_world.isDockedAtCasino())
+            {
+                action(CasinoOpen);
+            }
             break;
         case 'f':
             action(Approach);
@@ -200,7 +264,7 @@ namespace space
         case 'r':
             action(Tow);
             break;
-        case '+':
+        case '+':                               //ovo je cudno samo
         case '=':
             action(ZoomIn);
             break;
@@ -209,6 +273,22 @@ namespace space
             break;
         case '?':
             action(Help);
+            break;
+            //dodao vedo
+        case ';':
+            action(PreviousShip);
+            break;
+
+        case ':':
+            action(NextShip);
+            break;
+
+        case '<':
+            action(PreviousPort);
+            break;
+
+        case '>':
+            action(NextPort);
             break;
         }
     }
@@ -219,14 +299,98 @@ namespace space
         _view._mouse = position;
     }
 
+    void Controller::beginMapDrag(Vec2 position)
+    {
+        _view._mouse = position;
+
+        if (_view._paused)
+        {
+            click(position, false);
+            return;
+        }
+
+        if (_view._casino)
+        {
+            _view._mouseDown = true;
+            return;
+        }
+
+        if (!_scene.inViewport(position))
+        {
+            click(position, false);
+            return;
+        }
+
+        _draggingMap = true;
+        _mapWasDragged = false;
+        _dragStartMouse = position;
+        _dragStartCamera = _view._camera;
+    }
+
+    void Controller::updateMapDrag(Vec2 position)
+    {
+        _view._mouse = position;
+
+        if (!_draggingMap)
+        {
+            return;
+        }
+
+        Vec2 mouseDelta = position - _dragStartMouse;
+        if (mouseDelta.length() > 3.0)
+        {
+            _mapWasDragged = true;
+        }
+
+        _view._camera = _dragStartCamera - mouseDelta / _scene.scale();
+    }
+
+    void Controller::endMapDrag()
+    {
+        if (_view._casino)
+        {
+            bool wasDown = _view._mouseDown;
+            _view._mouseDown = false;
+            if (wasDown)
+            {
+                click(_view._mouse, false);
+            }
+            return;
+        }
+
+        if (!_draggingMap)
+        {
+            return;
+        }
+
+        if (!_mapWasDragged)
+        {
+            click(_dragStartMouse, false);
+        }
+
+        _draggingMap = false;
+        _mapWasDragged = false;
+        _view._mouseDown = false;
+    }
+
     // Obrada klika prvo provjerava dugmad pa tek onda objekte svijeta
     void Controller::click(Vec2 position, bool secondary)
     {
         _view._mouse = position;
         // Ponovo sastavljamo scenu da pravougaonici dugmadi odgovaraju trenutnom stanju
-        _scene.compose(_world, _view);
+        _scene.compose(_world, _view, &_blackjack, &_casinoAnim);
         if (!secondary)
         {
+
+            for (const auto& slider : _scene.sliders())                 //dodao vedo
+            {
+                if (slider.contains(position))
+                {
+                    setZoomFromSlider(position, slider);
+                    return;
+                }
+            }
+
             // Nakon akcije odmah izlazimo jer novo iscrtavanje moze promijeniti listu dugmadi
             for (const auto& button : _scene.buttons())
             {
@@ -237,6 +401,11 @@ namespace space
                     return;
                 }
             }
+        }
+
+        if (_view._paused || _view._casino)
+        {
+            return;
         }
 
         // Otvoreni paneli i podrucja izvan prostora leta ne primaju komande svijeta
@@ -291,6 +460,8 @@ namespace space
                 closest = range;
             }
         }
+
+
     }
 
     // Zajednicke akcije za dugmad i precice tastature
@@ -335,24 +506,217 @@ namespace space
         case QuantityTen:
             _view._tradeQuantity = 10;
             break;
+        case SortMarketByName:
+        case SortMarketByPrice:
+        case SortMarketByQuantity:
+        {
+            MarketSortBy requested = MarketSortBy::Name;
+            if (selectedAction == SortMarketByPrice)
+            {
+                requested = MarketSortBy::Price;
+            }
+            else if (selectedAction == SortMarketByQuantity)
+            {
+                requested = MarketSortBy::Quantity;
+            }
+
+            if (_view._marketSortBy == requested)
+            {
+                _view._marketSortAscending = !_view._marketSortAscending;
+            }
+            else
+            {
+                _view._marketSortBy = requested;
+                _view._marketSortAscending = true;
+            }
+            break;
+        }
+        case ToggleMarketSortOrder:
+            _view._marketSortAscending = !_view._marketSortAscending;
+            break;
         case Map:
             _view._map = !_view._map;
+            _view._camera = _view._map ? Vec2{} : _world.player()._position;
             break;
         case Pause:
             _view._paused = !_view._paused;
             break;
+        case Resume:
+            _view._paused = false;
+            break;
+        case ExitGame:
+            _exitRequested = true;
+            break;
+        case ToggleOrbits:
+            _view._visibility._orbits = !_view._visibility._orbits;
+            break;
+        case ToggleShipNames:
+            _view._visibility._shipNames = !_view._visibility._shipNames;
+            break;
+        case ToggleSafeZones:
+            _view._visibility._safeZones = !_view._visibility._safeZones;
+            break;
+        case ToggleAsteroids:
+            _view._visibility._asteroids = !_view._visibility._asteroids;
+            break;
         case Dock:
             _world.dockOrLaunch();
-            _view._market = _world.dockedPort() >= 0;
-            if (_world.dockedPort() < 0)
+            if (_world.isDockedAtCasino())
             {
-                _view._map = false;
-                _view._camera = _world.player()._position;
+                _view._casino = true;
+                _view._market = false;
+                _blackjack.syncCredits(_world.credits());
+            }
+            else
+            {
+                _view._casino = false;
+                _view._market = _world.dockedPort() >= 0;
+                if (_world.dockedPort() < 0)
+                {
+                    _blackjack.reset();
+                    _casinoAnim.reset();
+                    _view._map = false;
+                    _view._camera = _world.player()._position;
+                }
             }
 
             break;
         case MarketPanel:
+            _view._casino = false;
+            _casinoAnim.reset();
             _view._market = !_view._market;
+            break;
+        case CasinoOpen:
+            if (_world.isDockedAtCasino())
+            {
+                _view._market = false;
+                _view._help = false;
+                _view._casino = true;
+                _blackjack.syncCredits(_world.credits());
+            }
+            break;
+        case CasinoClose:
+            _view._casino = false;
+            _view._mouseDown = false;
+            _casinoAnim.reset();
+            break;
+        case CasinoBetMinus10:
+            if (!_casinoAnim.isAnimating())
+            {
+                _blackjack.adjustBet(-10, _world.credits());
+            }
+            break;
+        case CasinoBetPlus10:
+            if (!_casinoAnim.isAnimating())
+            {
+                _blackjack.adjustBet(10, _world.credits());
+            }
+            break;
+        case CasinoBetPlus50:
+            if (!_casinoAnim.isAnimating())
+            {
+                _blackjack.adjustBet(50, _world.credits());
+            }
+            break;
+        case CasinoBetPlus100:
+            if (!_casinoAnim.isAnimating())
+            {
+                _blackjack.adjustBet(100, _world.credits());
+            }
+            break;
+        case CasinoBetPlus500:
+            if (!_casinoAnim.isAnimating())
+            {
+                _blackjack.adjustBet(500, _world.credits());
+            }
+            break;
+        case CasinoBetPlus1000:
+            if (!_casinoAnim.isAnimating())
+            {
+                _blackjack.adjustBet(1000, _world.credits());
+            }
+            break;
+        case CasinoBetClear:
+            if (!_casinoAnim.isAnimating())
+            {
+                _blackjack.clearBet();
+            }
+            break;
+        case CasinoBetMax:
+            if (!_casinoAnim.isAnimating())
+            {
+                _blackjack.maxBet(_world.credits());
+            }
+            break;
+        case CasinoDeal:
+            if (!_casinoAnim.isAnimating())
+            {
+                int creditsAfterWager = _world.credits() - _blackjack.pendingBet();
+                if (_blackjack.deal(_world))
+                {
+                    _casinoAnim.onDeal(_blackjack, creditsAfterWager);
+                }
+            }
+            break;
+        case CasinoHit:
+            if (!_casinoAnim.isAnimating())
+            {
+                int handIdx = _blackjack.activeHandIndex();
+                int newCardIdx = (handIdx >= 0 && handIdx < static_cast<int>(_blackjack.playerHands().size()))
+                    ? static_cast<int>(_blackjack.playerHands()[handIdx]._cards.size())
+                    : 0;
+                bool prevHoleHidden = _blackjack.dealerHoleHidden();
+                int prevDealerCount = static_cast<int>(_blackjack.dealerHand()._cards.size());
+                int creditsBefore = _world.credits();
+                if (_blackjack.hit(_world))
+                {
+                    _casinoAnim.onHitOrDouble(_blackjack, handIdx, newCardIdx, prevHoleHidden, prevDealerCount, creditsBefore);
+                }
+            }
+            break;
+        case CasinoStand:
+            if (!_casinoAnim.isAnimating())
+            {
+                bool prevHoleHidden = _blackjack.dealerHoleHidden();
+                int prevDealerCount = static_cast<int>(_blackjack.dealerHand()._cards.size());
+                int creditsBefore = _world.credits();
+                if (_blackjack.stand(_world))
+                {
+                    _casinoAnim.onStand(_blackjack, prevHoleHidden, prevDealerCount, creditsBefore);
+                }
+            }
+            break;
+        case CasinoDouble:
+            if (!_casinoAnim.isAnimating())
+            {
+                int handIdx = _blackjack.activeHandIndex();
+                int newCardIdx = (handIdx >= 0 && handIdx < static_cast<int>(_blackjack.playerHands().size()))
+                    ? static_cast<int>(_blackjack.playerHands()[handIdx]._cards.size())
+                    : 0;
+                int extraWager = (handIdx >= 0 && handIdx < static_cast<int>(_blackjack.playerHands().size()))
+                    ? _blackjack.playerHands()[handIdx]._bet
+                    : 0;
+                bool prevHoleHidden = _blackjack.dealerHoleHidden();
+                int prevDealerCount = static_cast<int>(_blackjack.dealerHand()._cards.size());
+                int creditsAfterWager = _world.credits() - extraWager;
+                if (_blackjack.doubleDown(_world))
+                {
+                    _casinoAnim.onHitOrDouble(_blackjack, handIdx, newCardIdx, prevHoleHidden, prevDealerCount, creditsAfterWager);
+                }
+            }
+            break;
+        case CasinoSplit:
+            if (!_casinoAnim.isAnimating())
+            {
+                int extraWager = _blackjack.playerHands().empty() ? 0 : _blackjack.playerHands()[0]._bet;
+                bool prevHoleHidden = _blackjack.dealerHoleHidden();
+                int prevDealerCount = static_cast<int>(_blackjack.dealerHand()._cards.size());
+                int creditsAfterWager = _world.credits() - extraWager;
+                if (_blackjack.split(_world))
+                {
+                    _casinoAnim.onSplit(_blackjack, prevHoleHidden, prevDealerCount, creditsAfterWager);
+                }
+            }
             break;
         case Approach:
             if (_view._selectedBody >= 0)
@@ -368,6 +732,10 @@ namespace space
         case SalvageAction:
             _world.collectSalvage();
             break;
+        case Trace:
+            if (!_view._viewTrace) _view._viewTrace = true;
+            else _view._viewTrace = false;                         // ------- xXMUKIXx -----------
+            break;   
         case Save:
             _world.save(_savePath);
             break;
@@ -376,6 +744,9 @@ namespace space
             {
                 _view._camera = _world.player()._position;
                 _view._market = false;
+                _view._casino = false;
+                _blackjack.reset();
+                _casinoAnim.reset();
                 _view._selectedShip = -1;
                 _view._selectedBody = _world.bodyForPort(_world.nearestPort());
             }
@@ -384,16 +755,24 @@ namespace space
         case Help:
             _view._help = !_view._help;
             break;
-        case ZoomIn:
-            _view._map = false;
-            _view._zoom = std::min(1.8, _view._zoom * 1.25);
+        case ZoomIn:                                        //dodao vedo
+            //_view._map = false;
+            //_view._zoom = std::min(1.8, _view._zoom * 1.25);
+            setZoomLevel(zoomLevel() + 1);
             break;
         case ZoomOut:
-            _view._map = false;
-            _view._zoom = std::max(0.12, _view._zoom / 1.25);
+            //_view._map = false;
+            //_view._zoom = std::max(0.12, _view._zoom / 1.25);
+            setZoomLevel(zoomLevel() - 1);
             break;
         case ClosePanel:
+            if (_view._paused)
+            {
+                _view._paused = false;
+            }
             _view._market = false;
+            _view._casino = false;
+            _casinoAnim.reset();
             _view._help = false;
             _view._confirmation = 0;
             break;
@@ -415,12 +794,30 @@ namespace space
             _world.emergencyTow();
             _view._camera = _world.player()._position;
             break;
+
+        case PreviousShip:              //dodao vedo
+            cycleShip(-1);
+            break;
+
+        case NextShip:
+            cycleShip(1);
+            break;
+
+        case PreviousPort:
+            cyclePort(-1);
+            break;
+
+        case NextPort:
+            cyclePort(1);
+            break;
         case ConfirmNew:
         {
             // Nova igra ponistava stanje ali zadrzava trenutne dimenzije prozora
             double width = _view._width;
             double height = _view._height;
             _world.reset();
+            _blackjack.reset();
+            _casinoAnim.reset();
             _view = {};
             _view._width = width;
             _view._height = height;
@@ -434,12 +831,14 @@ namespace space
             _view._confirmation = 0;
             break;
         }
+
+        _world.setAsteroidsActive(!_view._map && !_view._market && !_view._casino);
     }
 
     // Prikaz dobija listu naredbi iz trenutnog stanja igre
     const std::vector<DrawCommand>& Controller::draw()
     {
-        return _scene.compose(_world, _view);
+        return _scene.compose(_world, _view, &_blackjack, &_casinoAnim);
     }
 
     const World& Controller::world() const
@@ -452,9 +851,126 @@ namespace space
         return _view;
     }
 
+    bool Controller::exitRequested() const
+    {
+        return _exitRequested;
+    }
+
     void Controller::preview(bool map, bool market)
     {
         _view._map = map;
         _view._market = market;
+        _world.setAsteroidsActive(!_view._map && !_view._market && !_view._casino);
+    }
+
+    int Controller::zoomLevel() const                   //dodao vedo
+    {
+        const double fraction = std::clamp(
+            (_view._zoom - MinZoom) / (MaxZoom - MinZoom),
+            0.0,
+            1.0);
+
+        return static_cast<int>(
+            std::lround(fraction * (ZoomPositionCount - 1)));
+    }
+
+    void Controller::setZoomLevel(int level)
+    {
+        level = std::clamp(level, 0, ZoomPositionCount - 1);
+
+        _view._map = false;
+        _world.setAsteroidsActive(!_view._map && !_view._market && !_view._casino);
+        _view._zoom = MinZoom
+            + (MaxZoom - MinZoom)
+            * static_cast<double>(level)
+            / (ZoomPositionCount - 1);
+    }
+
+    void Controller::setZoomFromSlider(
+        Vec2 position,
+        const SliderHitBox& slider)
+    {
+        if (slider._size._x <= 0.0)
+        {
+            return;
+        }
+
+        const double fraction = std::clamp(
+            (position._x - slider._position._x) / slider._size._x,
+            0.0,
+            1.0);
+
+        const int level = static_cast<int>(
+            std::lround(fraction * (ZoomPositionCount - 1)));
+
+        setZoomLevel(level);
+    }
+
+    //implementacija vedad
+    void Controller::cycleShip(int direction)
+    {
+        _scene.compose(_world, _view);
+
+        std::vector<const Ship*> nearbyShips;
+        for (const auto& ship : _world.ships())
+        {
+            if (ship._hull > 0.0
+                && _scene.inViewport(_scene.worldToScreen(ship._position)))
+            {
+                nearbyShips.push_back(&ship);
+            }
+        }
+
+        std::sort(nearbyShips.begin(), nearbyShips.end(),
+            [this](const Ship* first, const Ship* second)
+            {
+                return distance(first->_position, _world.player()._position)
+                    < distance(second->_position, _world.player()._position);
+            });
+
+        if (nearbyShips.empty())
+        {
+            return;
+        }
+
+        int current = direction > 0 ? -1 : 0;
+        for (int i = 0; i < static_cast<int>(nearbyShips.size()); ++i)
+        {
+            if (nearbyShips[i]->_id == _view._selectedShip)
+            {
+                current = i;
+                break;
+            }
+        }
+
+        const int count = static_cast<int>(nearbyShips.size());
+        const int next = (current + direction + count) % count;
+
+        _view._selectedShip = nearbyShips[next]->_id;
+        _view._selectedBody = -1;
+    }
+
+    void Controller::cyclePort(int direction)
+    {
+        int currentPort = -1;
+
+        if (_view._selectedBody >= 0
+            && _view._selectedBody < static_cast<int>(_world.bodies().size()))
+        {
+            currentPort = _world.bodies()[_view._selectedBody]._port;
+        }
+
+        // Ako trenutno nije odabrana luka, prvo biramo najbližu.
+        if (currentPort < 0)
+        {
+            currentPort = _world.nearestPort();
+        }
+        else
+        {
+            currentPort = (currentPort + direction + PortCount) % PortCount;
+        }
+
+        _view._selectedBody = _world.bodyForPort(currentPort);
+        _view._selectedShip = -1;
     }
 }
