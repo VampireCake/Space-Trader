@@ -442,23 +442,6 @@ namespace space
         }
 
 
-        for (const auto& body : world.megaBodies())
-        {
-            if (body._parent < 0 || (body._parent != 0 && _view._map))
-            {
-                continue;
-            }
-
-            Vec2 center = worldToScreen(world.megaBodies()[body._parent]._position);
-            double radius = body._orbit * _scale;
-            if (radius > 12000.0 || center._x + radius < 0 || center._x - radius > _viewportWidth || center._y + radius < FlightTop || center._y - radius > _view._height - FooterHeight)
-            {
-                continue;
-            }
-
-            circle(center, radius, colors::Orbit, false);
-        }
-
         // Iscrtavamo samo asteroide ciji je centar u vidljivom prostoru
         // Asteroide i njihove vatrene tragove prikazujemo samo u rezimu kontrole broda (freeroam / flight view)
         if (_view._visibility._asteroids && !_view._map && world.dockedPort() < 0)
@@ -474,12 +457,6 @@ namespace space
         for (std::size_t i = 0; i < world.bodies().size(); ++i)
         {
             drawBody(world.bodies()[i], static_cast<int>(i));
-            
-        }
-
-        for (std::size_t i = 0; i < world.megaBodies().size(); i++)
-        {
-            drawBody(world.megaBodies()[i], static_cast<int>(i));
         }
 
         // Salvage prikazujemo kao romb

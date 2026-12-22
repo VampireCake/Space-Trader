@@ -263,9 +263,28 @@ void World::createMegaSystem()
         _megaBodies.push_back(body);
     };
 
+    static constexpr std::array<std::uint32_t, 12> PlanetColors = {
+        colors::Blue, colors::Brown, colors::Cyan, colors::Gold,
+        colors::Gray, colors::Green, colors::LightCyan, colors::LightGray,
+        colors::Orange, colors::Red, colors::Violet, colors::White
+    };
+
     //-------------------------------------------------------
 
-    int brojPlaneta = static_cast<int>(5.0 + randomUnit() * 10.0);
+    int brojPlaneta = PortCount + static_cast<int>(randomUnit() * (15 - PortCount));
+    std::vector<int> planetOrder(brojPlaneta);
+    std::iota(planetOrder.begin(), planetOrder.end(), 0);
+    for (int port = 0; port < PortCount; ++port)
+    {
+        int selected = port + static_cast<int>(random() % (brojPlaneta - port));
+        std::swap(planetOrder[port], planetOrder[selected]);
+    }
+
+    std::vector<int> planetPorts(brojPlaneta, -1);
+    for (int port = 0; port < PortCount; ++port)
+    {
+        planetPorts[planetOrder[port]] = port;
+    }
 
     //napravi zvijezdu pretpostaljvam da je parent -1 zvijezda, kasnije bi se to moglo prosiriti sa -2 za galaksije itd...
     std::string currentStar = starNames[static_cast<int>(randomUnit() * starNames.size())];
@@ -273,16 +292,19 @@ void World::createMegaSystem()
 
 
     //za zvijezdu dodajem nasumicno generisane planete
+    const double orbitSlot = 6000.0 / brojPlaneta;
     for (int i = 0; i < brojPlaneta; i++)
     {
         std::string currentPlanet = planetNames[static_cast<int>(randomUnit() * planetNames.size())];
 
-        double orbita = static_cast<int>(300 + randomUnit() * 6000);
+        double orbitJitter = (randomUnit() - 0.5) * 0.6;
+        double orbita = 300.0 + (i + 0.5 + orbitJitter) * orbitSlot;
         double radijus = static_cast<int>(10 + randomUnit() * 40);
         double faza = randomUnit() * 2.0 * Pi;
         double period = static_cast<int>(orbita * 0.5 + randomUnit() * orbita * 2.0);
+        std::uint32_t color = PlanetColors[random() % PlanetColors.size()];
 
-        add(currentPlanet.c_str(), 0, orbita, radijus, faza, period, colors::Brown);
+        add(currentPlanet.c_str(), 0, orbita, radijus, faza, period, color, planetPorts[i]);
     }
 
     //za svaku planetu nasumicno nasumicni sateliti (uglavnom 0)
@@ -299,7 +321,8 @@ void World::createMegaSystem()
 			double radijus = static_cast<int>(5 + randomUnit() * 20);
 			double faza = randomUnit() * 2.0 * Pi;
 			double period = static_cast<int>(orbita * 0.5 + randomUnit() * orbita * 2.0);
-			add(currentSatellite.c_str(), i + 1, orbita, radijus, faza, period, colors::LightGray);
+			std::uint32_t color = PlanetColors[random() % PlanetColors.size()];
+			add(currentSatellite.c_str(), i + 1, orbita, radijus, faza, period, color);
         }
     }
 }

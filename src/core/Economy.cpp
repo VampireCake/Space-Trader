@@ -16,9 +16,9 @@ void World::rebuildMarkets()
         const auto& factors = portCatalog[port]._pricePercent;
         for (int good = 0; good < GoodsCount; ++good)
         {
-            int variation = static_cast<int>(random() % 17) - 8;
+            int priceVariation = 70 + static_cast<int>(random() % 61);
             _markets[port]._stock[good] = 25 + static_cast<int>(random() % 45);
-            _markets[port]._price[good] = std::max(1, base[good] * (factors[good] + variation) / 100);
+            _markets[port]._price[good] = std::max(1, base[good] * factors[good] * priceVariation / 10000);
         }
     }
 }
