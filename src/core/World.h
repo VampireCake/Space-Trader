@@ -2,6 +2,7 @@
 
 #include "Colors.h"
 #include "GameConfig.h"
+#include "FuelAndRepair.h"
 
 #include <array>
 #include <cstdint>
@@ -204,6 +205,7 @@ public:
     const Contract& contract() const;
     const Market& market(int port) const;
     const std::deque <Vec2>& GetTraces() const;
+    const PickupSystem& pickups() const { return _pickups; }  //DODATAK BUZA
     int credits() const;
     int dockedPort() const;
     bool isDockedAtCasino() const;
@@ -237,7 +239,7 @@ public:
 
 private:
     Ship _player;
-    
+    PickupSystem _pickups; //DODATAK BUZA
     std::deque<Vec2> _traces; // DODATAK MUKI
     std::vector<Body> _bodies;
 	std::vector<Body> _megaBodies;

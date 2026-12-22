@@ -146,6 +146,8 @@ void World::reset(std::uint32_t seed)
         _salvage.push_back({direction(randomUnit() * 2.0 * Pi) * (1500.0 + randomUnit() * 2300.0), i % GoodsCount, 2 + i % 4, 3600.0});
     }
 
+    _pickups.reset(seed); //DODATAK BUZA
+
     message("Welcome aboard Captain. E launches from Earth Station.");
     message("Buy cargo or take a delivery. Earn " + std::to_string(config::VictoryCredits) + " credits to become a Free Captain.");
 }
@@ -1495,6 +1497,10 @@ void World::updateEffects(double delta)
     {
         return crate._life <= 0.0 || crate._quantity <= 0;
     }), _salvage.end());
+    
+    std::string pickupMsg;
+    _pickups.update(_player, _dockedPort, _fuel, _player._hull, pickupMsg);
+        if (!pickupMsg.empty()) message(pickupMsg);
 }
 
 // Pristajanje ili polijetanje u zavisnosti od trenutnog stanja broda
@@ -1590,6 +1596,10 @@ void World::collectSalvage()
     }
 
     message(collected > 0 ? "Recovered " + std::to_string(collected) + " cargo units." : "No salvage in range, or cargo hold full.");
+
+    std::string pickupMsg;
+    _pickups.collectManual(_player, _dockedPort, _fuel, _player._hull, pickupMsg);
+        if (!pickupMsg.empty()) message(pickupMsg);
 }
 
 // Povratak broda u luku uz odgovarajuce troskove
