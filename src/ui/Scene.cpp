@@ -441,6 +441,8 @@ namespace space
             circle(center, radius, colors::Orbit, false);
         }
 
+
+        // Iscrtavamo samo asteroide ciji je centar u vidljivom prostoru
         // Asteroide i njihove vatrene tragove prikazujemo samo u rezimu kontrole broda (freeroam / flight view)
         if (_view._visibility._asteroids && !_view._map && world.dockedPort() < 0)
         {
@@ -906,6 +908,13 @@ namespace space
     // Svako nebesko tijelo prikazujemo jednim krugom
     void Scene::drawBody(const Body& body, int index)
     {
+        //crtanje jump gate-ova, ovo je cisto nagadjanje i kopiranje nista ne razumijem kako ovo radi
+        Vec2 jumpGate1 = { -4000, -4000 };
+        Vec2 jumpGate2 = { 4000, 4000 };
+
+		//circle(worldToScreen(jumpGate1), 12, colors::Green, false);
+		circle(worldToScreen(jumpGate2), 12, colors::Green, false);
+
         Vec2 center = worldToScreen(body._position);
         // Na mapi koristimo uvecane simbole da mala tijela ostanu vidljiva
         double minimum = 2.0;
