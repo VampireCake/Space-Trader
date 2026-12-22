@@ -2,6 +2,7 @@
 
 #include "Colors.h"
 #include "GameConfig.h"
+#include "FuelAndRepair.h"
 
 #include <array>
 #include <cstdint>
@@ -165,7 +166,11 @@ class World
 public:
     World();
 
+    World(bool homeWorld); //novi konstruktor koji izostavlja solarni sistem
+    
+
     void reset(std::uint32_t seed = 16012026);
+    void resetSecond(std::uint32_t seed = 16012026); // reset koristen za mega sisteme
     void step(double delta, const Input& input);
     void setCourse(Vec2 position, int body = -1);
     void cancelCourse();
@@ -187,6 +192,8 @@ public:
 
     const Ship& player() const;
     const std::vector<Body>& bodies() const;
+    const std::vector<Body>& megaBodies() const; //vraca vektor novih random tijela
+    const std::vector<Body>& jumpGates() const;  //privremena ideja, ne znam hocu li ovo koristiti
     const std::vector<Ship>& ships() const;
     const std::vector<Shot>& shots() const;
     const std::vector<Particle>& particles() const;
@@ -198,6 +205,7 @@ public:
     const Contract& contract() const;
     const Market& market(int port) const;
     const std::deque <Vec2>& GetTraces() const;
+    const PickupSystem& pickups() const { return _pickups; }  //DODATAK BUZA
     int credits() const;
     int dockedPort() const;
     bool isDockedAtCasino() const;
@@ -227,11 +235,15 @@ public:
     static const char* portName(int port);
     static const char* factionName(Faction faction);
 
+    void teleportPlayer();
+
 private:
     Ship _player;
-    
+    PickupSystem _pickups; //DODATAK BUZA
     std::deque<Vec2> _traces; // DODATAK MUKI
     std::vector<Body> _bodies;
+	std::vector<Body> _megaBodies;
+    std::vector<Body> _jumpGates;
     std::vector<Ship> _ships;
     std::vector<Shot> _shots;
     std::vector<Particle> _particles;
@@ -266,8 +278,11 @@ private:
 
     std::uint32_t random();
     double randomUnit();
+    std::vector<std::string> fileHelper(const std::string& fileName);
+    void createMegaSystem();
     void createSystem();
     void updateOrbits();
+    void updateMegaOrbits();
     void createTraffic();
     void createAsteroids();
     void updateAsteroids(double delta);

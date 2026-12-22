@@ -176,8 +176,9 @@ namespace space
         for (int port = 0; port < PortCount; ++port)
         {
             int index = world.bodyForPort(port);
-            double range = distance(world.player()._position, world.bodies()[index]._position);
-            button(x, 293 + port * 33, 256, std::string(World::portName(port)) + "   " + integer(range) + " u", PortBase + port, _view._selectedBody == index);
+            const auto& body = world.bodies()[index];
+            double range = distance(world.player()._position, body._position);
+            button(x, 293 + port * 33, 256, body._name + "   " + integer(range) + " u", PortBase + port, _view._selectedBody == index);
         }
 
         // Prikaz podataka o trenutno izabranom objektu

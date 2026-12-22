@@ -4,6 +4,10 @@
 #include <algorithm>
 #include <cmath>
 #include <numeric>
+#include <vector>
+#include <fstream>
+#include <string>
+#include <chrono>
 
 namespace space
 {
@@ -63,6 +67,21 @@ double wrapAngle(double angle)
 World::World()
 {
     reset();
+}
+
+World::World(bool  homeWorld)
+{
+	if (homeWorld)
+    {
+        reset();
+	}
+	else
+	{
+        //morao sam dodati malo bolji random zato sto je onaj prijasnji bez ovog seeda uvijek pravio isti svijet
+        //i ne bih mogao imati random generisane nove svjetove 
+		auto seed = static_cast<std::uint32_t> (std::chrono::steady_clock::now().time_since_epoch().count());
+        resetSecond(seed);
+	}
 }
 
 // Generator random brojeva sa xorshift-om 
@@ -127,14 +146,110 @@ void World::reset(std::uint32_t seed)
         _salvage.push_back({direction(randomUnit() * 2.0 * Pi) * (1500.0 + randomUnit() * 2300.0), i % GoodsCount, 2 + i % 4, 3600.0});
     }
 
+    _pickups.reset(seed); //DODATAK BUZA
+
     message("Welcome aboard Captain. E launches from Earth Station.");
     message("Buy cargo or take a delivery. Earn " + std::to_string(config::VictoryCredits) + " credits to become a Free Captain.");
 }
 
-// Kreiranje planeta mjeseca i stanica sa parametrima orbita
-void World::createSystem()
+//reset za ostale sisteme
+
+void World::resetSecond(std::uint32_t seed)
 {
-    _bodies.clear();
+
+    _random = seed == 0 ? 1 : seed;
+    _time = 0.0;
+    _fuel = config::MaximumFuel;
+    _marketClock = 0.0;
+    _grace = config::StartingGrace;
+    _credits = config::StartingCredits;
+    _dockedPort = 0;
+    _partner = -1;
+    _reputation = 0;
+    _kills = 0;
+    _autopilot = false;
+    _courseBody = -1;
+    _won = false;
+    _cargo.fill(0);
+    _levels.fill(0);
+    _contract = {};
+    _player = {};
+    _player._id = 0;
+    _player._name = "Captain";
+    _player._faction = Faction::Player;
+    _shots.clear();
+    _particles.clear();
+    _salvage.clear();
+    _asteroids.clear();
+    _log.clear();
+
+    createMegaSystem();
+    updateMegaOrbits();
+
+    _bodies = _megaBodies;
+
+    _player._position = _megaBodies[bodyForPort(0)]._position + Vec2{ _megaBodies[bodyForPort(0)]._radius + config::DockOffset, 0.0 };
+    _course = _player._position;
+    createTraffic();
+    rebuildMarkets();
+
+    for (int i = 0; i < config::AsteroidCount; ++i)
+    {
+        _asteroids.push_back({ direction(randomUnit() * 2.0 * Pi) * (1810.0 + randomUnit() * 250.0), 5.0 + randomUnit() * 10.0 });
+    }
+
+    for (int i = 0; i < config::InitialSalvageCount; ++i)
+    {
+        _salvage.push_back({ direction(randomUnit() * 2.0 * Pi) * (1500.0 + randomUnit() * 2300.0), i % GoodsCount, 2 + i % 4, 3600.0 });
+    }
+
+    message("Welcome aboard Captain. E launches from Earth Station.");
+    message("Buy cargo or take a delivery. Earn " + std::to_string(config::VictoryCredits) + " credits to become a Free Captain.");
+}
+
+//pomocna funkcija za pretvaranje tekstualnog fajla u vektor stringova
+
+std::vector<std::string> World::fileHelper(const std::string& fileName)
+{
+    std::ifstream file(fileName);
+    std::vector<std::string> result;
+
+    if (file)
+    {
+        for (int i = 0; i < 415; i++)
+        {
+            std::string name;
+            if (std::getline(file, name))
+            {
+                result.push_back(name);
+            }
+        }
+    }
+
+    file.close();
+    return result;
+}
+
+//zamjenska funkcija za createSystem() koja ce generisati dosta vece sisteme i vjv ce vracati neku vrijednost da bi se 
+//moglo proceduralno generisati vise sistema
+
+void World::createMegaSystem()
+{
+    
+    //napravio sam (Claude i gemini su napravili) 4 tekstualna fajla sa puno imena zvijezda, planeta, prirodnih satelita 
+    //i sazvijezdja (koja vjv necemo koristit) 
+
+    //pretvaram fajlove u vektore stringove jer se necu patiti sa radom sa fajlovima i ovo je brze za runtime kreiranje sistema
+
+    std::vector<std::string> starNames = fileHelper("./res/official_star_names.txt");
+    std::vector<std::string> satelliteNames = fileHelper("./res/natural_planet_satellites.txt");
+    std::vector<std::string> consNames = fileHelper("./res/constellationNames.txt");
+    std::vector<std::string> planetNames = fileHelper("./res/official_planet_names.txt");
+
+
+    //-------------------------------------------------------
+    //ovo je isto kao i u staroj funkciji
+    _megaBodies.clear();
 
     auto add = [this](const char* name, int parent, double orbit, double radius, double phase, double period, std::uint32_t color, int port = -1)
     {
@@ -147,8 +262,98 @@ void World::createSystem()
         body._period = period;
         body._color = color;
         body._port = port;
-        _bodies.push_back(body);
+        _megaBodies.push_back(body);
     };
+
+    static constexpr std::array<std::uint32_t, 12> PlanetColors = {
+        colors::Blue, colors::Brown, colors::Cyan, colors::Gold,
+        colors::Gray, colors::Green, colors::LightCyan, colors::LightGray,
+        colors::Orange, colors::Red, colors::Violet, colors::White
+    };
+
+    //-------------------------------------------------------
+
+    int brojPlaneta = PortCount + static_cast<int>(randomUnit() * (15 - PortCount));
+    std::vector<int> planetOrder(brojPlaneta);
+    std::iota(planetOrder.begin(), planetOrder.end(), 0);
+    for (int port = 0; port < PortCount; ++port)
+    {
+        int selected = port + static_cast<int>(random() % (brojPlaneta - port));
+        std::swap(planetOrder[port], planetOrder[selected]);
+    }
+
+    std::vector<int> planetPorts(brojPlaneta, -1);
+    for (int port = 0; port < PortCount; ++port)
+    {
+        planetPorts[planetOrder[port]] = port;
+    }
+
+    //napravi zvijezdu pretpostaljvam da je parent -1 zvijezda, kasnije bi se to moglo prosiriti sa -2 za galaksije itd...
+    std::string currentStar = starNames[static_cast<int>(randomUnit() * starNames.size())];
+    add(currentStar.c_str(), -1, 0, static_cast<int>(80 + randomUnit() * 1000), 0, 1, colors::Gold);
+
+
+    //za zvijezdu dodajem nasumicno generisane planete
+    const double orbitSlot = 6000.0 / brojPlaneta;
+    for (int i = 0; i < brojPlaneta; i++)
+    {
+        std::string currentPlanet = planetNames[static_cast<int>(randomUnit() * planetNames.size())];
+
+        double orbitJitter = (randomUnit() - 0.5) * 0.6;
+        double orbita = 300.0 + (i + 0.5 + orbitJitter) * orbitSlot;
+        double radijus = static_cast<int>(10 + randomUnit() * 40);
+        double faza = randomUnit() * 2.0 * Pi;
+        double period = static_cast<int>(orbita * 0.5 + randomUnit() * orbita * 2.0);
+        std::uint32_t color = PlanetColors[random() % PlanetColors.size()];
+
+        add(currentPlanet.c_str(), 0, orbita, radijus, faza, period, color, planetPorts[i]);
+    }
+
+    //za svaku planetu nasumicno nasumicni sateliti (uglavnom 0)
+
+    for (int i = 0; i < brojPlaneta; i++)
+    {
+        int brojSatelita = static_cast<int>(7 - randomUnit() * 10);
+        if (brojSatelita < 1) break;
+
+        for (int i = 0; i < brojSatelita; i++)
+        {
+			std::string currentSatellite = satelliteNames[static_cast<int>(randomUnit() * satelliteNames.size())];
+			double orbita = static_cast<int>(50 + randomUnit() * 200);
+			double radijus = static_cast<int>(5 + randomUnit() * 20);
+			double faza = randomUnit() * 2.0 * Pi;
+			double period = static_cast<int>(orbita * 0.5 + randomUnit() * orbita * 2.0);
+			std::uint32_t color = PlanetColors[random() % PlanetColors.size()];
+			add(currentSatellite.c_str(), i + 1, orbita, radijus, faza, period, color);
+        }
+    }
+}
+
+void World::teleportPlayer()
+{
+    _player._position = { 3500, 3500 };
+    _player._velocity = { 0, 0 };
+    _autopilot = false;
+}
+
+// Kreiranje planeta mjeseca i stanica sa parametrima orbita
+void World::createSystem()
+{
+    _bodies.clear();
+
+    auto add = [this](const char* name, int parent, double orbit, double radius, double phase, double period, std::uint32_t color, int port = -1)
+        {
+            Body body;
+            body._name = name;
+            body._parent = parent;
+            body._orbit = orbit;
+            body._radius = radius;
+            body._phase = phase;
+            body._period = period;
+            body._color = color;
+            body._port = port;
+            _bodies.push_back(body);
+        };
 
     add("SOL", -1, 0, 135, 0, 1, colors::Gold);
     add("Mercury", 0, 440, 17, 2.4, 480, colors::Brown);
@@ -192,6 +397,26 @@ void World::updateOrbits()
 
         // Polozaj i brzina mjeseca ukljucuju kretanje roditelja 
         const auto& parent = _bodies[body._parent];
+        double speed = 2.0 * Pi / body._period;
+        double angle = body._phase + _time * speed;
+        body._position = parent._position + direction(angle) * body._orbit;
+        body._velocity = parent._velocity + direction(angle + Pi / 2.0) * (body._orbit * speed);
+    }
+}
+
+void World::updateMegaOrbits()
+{
+    for (auto& body : _megaBodies)
+    {
+        if (body._parent < 0)
+        {
+            body._position = {};
+            body._velocity = {};
+            continue;
+        }
+
+        // Polozaj i brzina mjeseca ukljucuju kretanje roditelja 
+        const auto& parent = _megaBodies[body._parent];
         double speed = 2.0 * Pi / body._period;
         double angle = body._phase + _time * speed;
         body._position = parent._position + direction(angle) * body._orbit;
@@ -1272,6 +1497,10 @@ void World::updateEffects(double delta)
     {
         return crate._life <= 0.0 || crate._quantity <= 0;
     }), _salvage.end());
+    
+    std::string pickupMsg;
+    _pickups.update(_player, _dockedPort, _fuel, _player._hull, pickupMsg);
+        if (!pickupMsg.empty()) message(pickupMsg);
 }
 
 // Pristajanje ili polijetanje u zavisnosti od trenutnog stanja broda
@@ -1367,6 +1596,10 @@ void World::collectSalvage()
     }
 
     message(collected > 0 ? "Recovered " + std::to_string(collected) + " cargo units." : "No salvage in range, or cargo hold full.");
+
+    std::string pickupMsg;
+    _pickups.collectManual(_player, _dockedPort, _fuel, _player._hull, pickupMsg);
+        if (!pickupMsg.empty()) message(pickupMsg);
 }
 
 // Povratak broda u luku uz odgovarajuce troskove
@@ -1460,6 +1693,16 @@ const Ship& World::player() const
 const std::vector<Body>& World::bodies() const
 {
     return _bodies;
+}
+
+const std::vector<Body>& World::megaBodies() const
+{
+    return _megaBodies;
+}
+
+const std::vector<Body>& World::jumpGates() const
+{
+    return _jumpGates;
 }
 
 const std::vector<Ship>& World::ships() const
