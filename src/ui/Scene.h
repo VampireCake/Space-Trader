@@ -92,6 +92,7 @@ namespace space
         Save,
         Load,
         Help,
+        Stats,
         ZoomIn,                 
         ZoomOut,
         ClosePanel,

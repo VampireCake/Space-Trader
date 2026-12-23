@@ -70,6 +70,9 @@ inline constexpr double TradeRange = 210.0;
 inline constexpr double SalvageRange = 95.0;
 inline constexpr double MarketRestockInterval = 90.0;
 inline constexpr int MarketRestockCap = 120;
+// [HISTORIJA CIJENA] Uzorak svake 2 sekunde, cuvamo do 120 uzoraka po robi.
+inline constexpr double PriceHistoryInterval = 2.0;
+inline constexpr int PriceHistoryCapacity = 120;
 inline constexpr int MerchantBuyPercent = 115;
 inline constexpr int PortSellPercent = 85;
 inline constexpr int MerchantSellPercent = 72;

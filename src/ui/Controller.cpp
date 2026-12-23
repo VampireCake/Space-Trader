@@ -56,7 +56,7 @@ namespace space
     // Provjeravamo da li su rucne komande leta trenutno dozvoljene
     bool Controller::flightBlocked() const
     {
-        return _view._paused || _view._help || _view._confirmation != 0 || _view._market || _view._casino;
+        return _view._paused || _view._help || _view._confirmation != 0 || _view._market || _view._casino || _view._stats;
     }
 
     // Azuriranje se poziva iz svakog ciklusa iscrtavanja
@@ -69,7 +69,7 @@ namespace space
 
         // Akumuliramo vrijeme i simuliramo jednake korake bez obzira na brzinu crtanja
         // Ogranicenje vremena sprjecava veliki skok nakon zastoja programa
-        if (!_view._paused && !_view._help && _view._confirmation == 0)
+        if (!_view._paused && !_view._help && !_view._stats && _view._confirmation == 0)
         {
             _world.setAsteroidsActive(!_view._map && !_view._market && !_view._casino);
             if (_view._casino)
@@ -217,6 +217,10 @@ namespace space
             }
             return;
         }
+        if (_view._stats && code != 't')
+        {
+            return;
+        }
 
         if ((_view._help || _view._market) && code != 'b' && code != '?' && code != 'p')
         {
@@ -233,6 +237,9 @@ namespace space
             break;
         case 'b':
             action(MarketPanel);
+            break;
+        case 'v': 
+            action(Stats);
             break;
         case 'p':
             action(Pause);
@@ -409,7 +416,7 @@ namespace space
         }
 
         // Otvoreni paneli i podrucja izvan prostora leta ne primaju komande svijeta
-        if (_view._help || _view._market || _view._confirmation != 0 || !_scene.inViewport(position))
+        if (_view._help || _view._market || _view._stats || _view._confirmation != 0 || !_scene.inViewport(position))
         {
             return;
         }
@@ -771,6 +778,15 @@ namespace space
             break;
         case Help:
             _view._help = !_view._help;
+            break;
+        case Stats:
+            _view._stats = !_view._stats;
+            if (_view._stats)
+            {
+                _view._market = false;
+                _view._help = false;
+            }
+
             break;
         case ZoomIn:                                        //dodao vedo
             //_view._map = false;

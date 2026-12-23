@@ -134,11 +134,18 @@ struct AsteroidExplosion
     double _maximumLife = 0.48;
     int _seed = 0;
 };
-
+//  Jedan vremenski uzorak cijene za linijski grafikon.
+struct PriceSample
+{
+    double _time = 0.0;
+    int _price = 0;
+};
 struct Market
 {
     std::array<int, GoodsCount> _stock{};
     std::array<int, GoodsCount> _price{};
+    //Zasebna ogranicena historija za svaku robu na trzistu.
+        std::array<std::deque<PriceSample>, GoodsCount> _priceHistory;
 };
 
 struct Contract
@@ -215,6 +222,7 @@ public:
     const Contract& contract() const;
     const Market& market(int port) const;
     const std::deque <Vec2>& GetTraces() const;
+    const std::deque<PriceSample>& priceHistory(int port, int good) const; // dodatak Merjem
     const PickupSystem& pickups() const { return _pickups; }  //DODATAK BUZA
     int credits() const;
     const Statistics& statistics() const;
@@ -223,6 +231,12 @@ public:
     int tradingPartner() const;
     int reputation() const;
     int kills() const;
+    double distanceTraveled() const;
+    double fuelUsed() const;
+    int shotsFired() const;
+    int shotsHit() const;
+    int shipsDestroyed() const;
+    int tradeProfit() const;
     int cargoUsed() const;
     int cargoCapacity() const;
     int level(int type) const;
@@ -271,6 +285,7 @@ private:
     double _asteroidTime = 0.0;
     double _fuel = config::MaximumFuel;
     double _marketClock = 0.0;
+    double _priceHistoryClock = 0.0; // MERJEM
     double _grace = config::StartingGrace;
     double _remainingboost = config::BoostDuration; // DODATAK MUKI 
     double _boostcooldown = config::BoostCooldown; // DODATAK MUKI 
@@ -287,6 +302,12 @@ private:
     Vec2 _course;
     int _courseBody = -1;
     bool _won = false;
+    double _distanceTraveled = 0.0;
+    double _fuelUsed = 0.0;
+    int _shotsFired = 0;
+    int _shotsHit = 0;
+    int _shipsDestroyed = 0;
+    int _tradeProfit = 0;
 
     std::uint32_t random();
     double randomUnit();
@@ -307,6 +328,10 @@ private:
     void updateCombat(double delta);
     void updateEffects(double delta);
     void updateEconomy(double delta);
+    int marketPrice(int port, int good) const; //MERJEM
+    void recordMarketPrice(int port, int good);
+    void sampleMarketPrices();    // MERJEM
+    Vec2 clearCourse(const Ship& ship, Vec2 goal) const; //MERJEM
     void steer(Ship& ship, Vec2 destination, double speed, double delta);
     void fire(Ship& ship);
     void spreadFire(Ship& ship);//Din

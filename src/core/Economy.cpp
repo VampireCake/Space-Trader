@@ -6,6 +6,8 @@
 
 namespace space
 {
+    // DINAMICKE CIJENE - Trzista dobijaju osnovnu cijenu i pocetne zalihe.
+    // HISTORIJA CIJENA - Pocetna cijena se biljezi za prikaz grafikona.
 // Pocetne cijene i zalihe robe racunamo za svaku planetu
 void World::rebuildMarkets()
 {
@@ -16,9 +18,62 @@ void World::rebuildMarkets()
         const auto& factors = portCatalog[port]._pricePercent;
         for (int good = 0; good < GoodsCount; ++good)
         {
-            int priceVariation = 70 + static_cast<int>(random() % 61);
+            int variation = static_cast<int>(random() % 17) - 8;
             _markets[port]._stock[good] = 25 + static_cast<int>(random() % 45);
-            _markets[port]._price[good] = std::max(1, base[good] * factors[good] * priceVariation / 10000);
+            _markets[port]._price[good] = std::max(1, base[good] * (factors[good] + variation) / 100);
+            _markets[port]._priceHistory[good].clear();
+            recordMarketPrice(port, good);
+        }
+    }
+}
+// DINAMICKE CIJENE- Manja zaliha povecava, a veca zaliha smanjuje cijenu.
+int World::marketPrice(int port, int good) const
+{
+    if (port < 0 || port >= PortCount || good < 0 || good >= GoodsCount)
+    {
+        return 0;
+    }
+
+    const auto& market = _markets[port];
+    int stockPercent = 100 +
+        (config::MarketRestockCap / 2 - market._stock[good]) * 100 /
+        config::MarketRestockCap;
+    stockPercent = std::clamp(stockPercent, 50, 150);
+
+    return std::max(1, market._price[good] * stockPercent / 100);
+}
+
+// HISTORIJA CIJENA- Ograniceno cuvanje uzoraka po vremenu za grafikon.
+void World::recordMarketPrice(int port, int good)
+{
+    int price = marketPrice(port, good);
+    if (price <= 0)
+    {
+        return;
+    }
+
+    auto& history = _markets[port]._priceHistory[good];
+    if (!history.empty() && history.back()._time >= _time)
+    {
+        history.back() = { _time, price };
+        return;
+    }
+
+    history.push_back({ _time, price });
+    if (history.size() > config::PriceHistoryCapacity)
+    {
+        history.pop_front();
+    }
+}
+
+// HISTORIJA CIJENA- Biljezi cijene svih roba za sva trzista.
+void World::sampleMarketPrices()
+{
+    for (int port = 0; port < PortCount; ++port)
+    {
+        for (int good = 0; good < GoodsCount; ++good)
+        {
+            recordMarketPrice(port, good);
         }
     }
 }
@@ -27,6 +82,14 @@ void World::rebuildMarkets()
 void World::updateEconomy(double delta)
 {
     _marketClock += delta;
+    // [HISTORIJA CIJENA] Periodicno dodaje nove tacke na grafikone.
+    _priceHistoryClock += delta;
+    while (_priceHistoryClock >= config::PriceHistoryInterval)
+    {
+        _priceHistoryClock -= config::PriceHistoryInterval;
+        sampleMarketPrices();
+    }
+
     if (_marketClock >= config::MarketRestockInterval)
     {
         _marketClock -= config::MarketRestockInterval;
@@ -61,6 +124,7 @@ bool World::canTrade() const
 }
 
 // Kupovna cijena zavisi od planete i vrste trgovackog broda 
+// [DINAMICKE CIJENE] Kupovna cijena koristi trenutnu zalihu odabranog trzista.
 int World::buyPrice(int good) const
 {
     if (good < 0 || good >= GoodsCount)
@@ -82,9 +146,13 @@ int World::sellPrice(int good) const
     }
 
     int port = _dockedPort >= 0 ? _dockedPort : nearestPort();
-    return _markets[port]._price[good] * (_dockedPort >= 0 ? config::PortSellPercent : config::MerchantSellPercent) / 100;
-}
+    int price = marketPrice(port, good);
+    int sellPercent = _dockedPort >= 0
+        ? config::PortSellPercent
+        : config::MerchantSellPercent;
 
+    return price * sellPercent / 100;
+}
 // Kupovina i prodaja uz provjeru kredita zaliha i tereta
 void World::trade(int good, int quantity, bool buy)
 {
@@ -106,6 +174,7 @@ void World::trade(int good, int quantity, bool buy)
         }
 
         _credits -= cost;
+        _tradeProfit -= cost;
         _cargo[good] += quantity;
         market._stock[good] -= quantity;
     }
@@ -124,8 +193,10 @@ void World::trade(int good, int quantity, bool buy)
         _cargo[good] -= quantity;
         market._stock[good] = std::min(10000, market._stock[good] + quantity);
     }
-
+    // [DINAMICKE CIJENE] Zaliha se promijenila; [HISTORIJA CIJENA] biljezi novu cijenu odmah.
+    recordMarketPrice(port, good);
     message(std::string(buy ? "Bought " : "Sold ") + std::to_string(quantity) + " " + goodName(good) + ".");
+   
 }
 
 // Popravka broda ili dopuna goriva 
