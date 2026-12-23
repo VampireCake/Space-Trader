@@ -1,9 +1,11 @@
 #pragma once
 
+#include "CasinoView.h"
 #include "Scene.h"
 
 #include <array>
 #include <string>
+#include <vector>
 
 namespace space
 {
@@ -11,6 +13,10 @@ namespace space
     class Controller
     {
     public:
+        void interstellar(int destination); //generisanje i prelazak u novi sistem
+        void checkJump(); //provjeravanje da li je igrac dosao do jump gatea 
+
+
         explicit Controller(std::string savePath);
         void tick(double elapsed);
         void resize(double width, double height);
@@ -31,6 +37,13 @@ namespace space
 
     private:
         World _world;
+
+        //vektor koji ce sadrzavati ostale nasumicno generisane sisteme
+        int _currentWorld = 0;
+        std::vector<World> _universe;
+
+        BlackjackGame _blackjack;
+        CasinoAnimator _casinoAnim;
         ViewState _view;
         Scene _scene;
 

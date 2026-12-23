@@ -16,9 +16,9 @@ void World::rebuildMarkets()
         const auto& factors = portCatalog[port]._pricePercent;
         for (int good = 0; good < GoodsCount; ++good)
         {
-            int variation = static_cast<int>(random() % 17) - 8;
+            int priceVariation = 70 + static_cast<int>(random() % 61);
             _markets[port]._stock[good] = 25 + static_cast<int>(random() % 45);
-            _markets[port]._price[good] = std::max(1, base[good] * (factors[good] + variation) / 100);
+            _markets[port]._price[good] = std::max(1, base[good] * factors[good] * priceVariation / 10000);
         }
     }
 }
@@ -118,7 +118,9 @@ void World::trade(int good, int quantity, bool buy)
             return;
         }
 
-        _credits = std::min(config::MaximumCredits, _credits + sellPrice(good) * quantity);
+        const int proceeds = sellPrice(good) * quantity;
+        _credits = std::min(config::MaximumCredits, _credits + proceeds);
+        _statistics._tradeEarnings = std::min(config::MaximumCredits, _statistics._tradeEarnings + proceeds);
         _cargo[good] -= quantity;
         market._stock[good] = std::min(10000, market._stock[good] + quantity);
     }
@@ -205,7 +207,7 @@ void World::acceptContract()
         return;
     }
 
-    _contract._destination = (_dockedPort + 1 + static_cast<int>(random() % 4)) % PortCount;
+    _contract._destination = (_dockedPort + 1 + static_cast<int>(random() % (PortCount - 1))) % PortCount;
     _contract._good = static_cast<int>(random() % GoodsCount);
     _contract._quantity = quantity;
     _contract._reward = config::ContractBaseReward + static_cast<int>(distance(_player._position, _bodies[bodyForPort(_contract._destination)]._position) * config::ContractDistanceReward);

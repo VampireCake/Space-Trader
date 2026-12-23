@@ -4,6 +4,10 @@
 #include <algorithm>
 #include <cmath>
 #include <numeric>
+#include <vector>
+#include <fstream>
+#include <string>
+#include <chrono>
 
 namespace space
 {
@@ -65,6 +69,21 @@ World::World()
     reset();
 }
 
+World::World(bool  homeWorld)
+{
+	if (homeWorld)
+    {
+        reset();
+	}
+	else
+	{
+        //morao sam dodati malo bolji random zato sto je onaj prijasnji bez ovog seeda uvijek pravio isti svijet
+        //i ne bih mogao imati random generisane nove svjetove 
+		auto seed = static_cast<std::uint32_t> (std::chrono::steady_clock::now().time_since_epoch().count());
+        resetSecond(seed);
+	}
+}
+
 // Generator random brojeva sa xorshift-om 
 std::uint32_t World::random()
 {
@@ -83,6 +102,7 @@ void World::reset(std::uint32_t seed)
 {
     _random = seed == 0 ? 1 : seed;
     _time = 0.0;
+    _asteroidTime = 0.0;
     _fuel = config::MaximumFuel;
     _marketClock = 0.0;
     _grace = config::StartingGrace;
@@ -96,6 +116,59 @@ void World::reset(std::uint32_t seed)
     _partner = -1;
     _reputation = 0;
     _kills = 0;
+    _statistics = {};
+    _autopilot = false;
+    _courseBody = -1;
+    _won = false;
+    _cargo.fill(0);
+    _levels.fill(0);
+    _contract = {};
+    _player = {};
+    _player._id = 0;
+    _player._name = "Captain";
+    _player._faction = Faction::Player;
+    _shots.clear();
+    _particles.clear();
+    _salvage.clear();
+    _asteroids.clear();
+    _asteroidExplosions.clear();
+    _log.clear();
+
+    createSystem();
+    updateOrbits();
+    _player._position = _bodies[bodyForPort(0)]._position + Vec2{_bodies[bodyForPort(0)]._radius + config::DockOffset, 0.0};
+    _course = _player._position;
+    createTraffic();
+    rebuildMarkets();
+    createAsteroids();
+
+    for (int i = 0; i < config::InitialSalvageCount; ++i)
+    {
+        _salvage.push_back({direction(randomUnit() * 2.0 * Pi) * (1500.0 + randomUnit() * 2300.0), i % GoodsCount, 2 + i % 4, 3600.0});
+    }
+
+    _pickups.reset(seed); //DODATAK BUZA
+
+    message("Welcome aboard Captain. E launches from Earth Station.");
+    message("Buy cargo or take a delivery. Earn " + std::to_string(config::VictoryCredits) + " credits to become a Free Captain.");
+}
+
+//reset za ostale sisteme
+
+void World::resetSecond(std::uint32_t seed)
+{
+
+    _random = seed == 0 ? 1 : seed;
+    _time = 0.0;
+    _fuel = config::MaximumFuel;
+    _marketClock = 0.0;
+    _grace = config::StartingGrace;
+    _credits = config::StartingCredits;
+    _dockedPort = 0;
+    _partner = -1;
+    _reputation = 0;
+    _kills = 0;
+    _statistics = {};
     _autopilot = false;
     _courseBody = -1;
     _won = false;
@@ -112,31 +185,73 @@ void World::reset(std::uint32_t seed)
     _asteroids.clear();
     _log.clear();
 
-    createSystem();
-    updateOrbits();
-    _player._position = _bodies[bodyForPort(0)]._position + Vec2{_bodies[bodyForPort(0)]._radius + config::DockOffset, 0.0};
+    createMegaSystem();
+    updateMegaOrbits();
+
+    _bodies = _megaBodies;
+
+    _player._position = _megaBodies[bodyForPort(0)]._position + Vec2{ _megaBodies[bodyForPort(0)]._radius + config::DockOffset, 0.0 };
     _course = _player._position;
     createTraffic();
     rebuildMarkets();
 
     for (int i = 0; i < config::AsteroidCount; ++i)
     {
-        _asteroids.push_back({direction(randomUnit() * 2.0 * Pi) * (1810.0 + randomUnit() * 250.0), 5.0 + randomUnit() * 10.0});
+        _asteroids.push_back({ direction(randomUnit() * 2.0 * Pi) * (1810.0 + randomUnit() * 250.0), 5.0 + randomUnit() * 10.0 });
     }
 
     for (int i = 0; i < config::InitialSalvageCount; ++i)
     {
-        _salvage.push_back({direction(randomUnit() * 2.0 * Pi) * (1500.0 + randomUnit() * 2300.0), i % GoodsCount, 2 + i % 4, 3600.0});
+        _salvage.push_back({ direction(randomUnit() * 2.0 * Pi) * (1500.0 + randomUnit() * 2300.0), i % GoodsCount, 2 + i % 4, 3600.0 });
     }
 
     message("Welcome aboard Captain. E launches from Earth Station.");
     message("Buy cargo or take a delivery. Earn " + std::to_string(config::VictoryCredits) + " credits to become a Free Captain.");
 }
 
-// Kreiranje planeta mjeseca i stanica sa parametrima orbita
-void World::createSystem()
+//pomocna funkcija za pretvaranje tekstualnog fajla u vektor stringova
+
+std::vector<std::string> World::fileHelper(const std::string& fileName)
 {
-    _bodies.clear();
+    std::ifstream file(fileName);
+    std::vector<std::string> result;
+
+    if (file)
+    {
+        for (int i = 0; i < 415; i++)
+        {
+            std::string name;
+            if (std::getline(file, name))
+            {
+                result.push_back(name);
+            }
+        }
+    }
+
+    file.close();
+    return result;
+}
+
+//zamjenska funkcija za createSystem() koja ce generisati dosta vece sisteme i vjv ce vracati neku vrijednost da bi se 
+//moglo proceduralno generisati vise sistema
+
+void World::createMegaSystem()
+{
+    
+    //napravio sam (Claude i gemini su napravili) 4 tekstualna fajla sa puno imena zvijezda, planeta, prirodnih satelita 
+    //i sazvijezdja (koja vjv necemo koristit) 
+
+    //pretvaram fajlove u vektore stringove jer se necu patiti sa radom sa fajlovima i ovo je brze za runtime kreiranje sistema
+
+    std::vector<std::string> starNames = fileHelper("./res/official_star_names.txt");
+    std::vector<std::string> satelliteNames = fileHelper("./res/natural_planet_satellites.txt");
+    std::vector<std::string> consNames = fileHelper("./res/constellationNames.txt");
+    std::vector<std::string> planetNames = fileHelper("./res/official_planet_names.txt");
+
+
+    //-------------------------------------------------------
+    //ovo je isto kao i u staroj funkciji
+    _megaBodies.clear();
 
     auto add = [this](const char* name, int parent, double orbit, double radius, double phase, double period, std::uint32_t color, int port = -1)
     {
@@ -149,8 +264,98 @@ void World::createSystem()
         body._period = period;
         body._color = color;
         body._port = port;
-        _bodies.push_back(body);
+        _megaBodies.push_back(body);
     };
+
+    static constexpr std::array<std::uint32_t, 12> PlanetColors = {
+        colors::Blue, colors::Brown, colors::Cyan, colors::Gold,
+        colors::Gray, colors::Green, colors::LightCyan, colors::LightGray,
+        colors::Orange, colors::Red, colors::Violet, colors::White
+    };
+
+    //-------------------------------------------------------
+
+    int brojPlaneta = PortCount + static_cast<int>(randomUnit() * (15 - PortCount));
+    std::vector<int> planetOrder(brojPlaneta);
+    std::iota(planetOrder.begin(), planetOrder.end(), 0);
+    for (int port = 0; port < PortCount; ++port)
+    {
+        int selected = port + static_cast<int>(random() % (brojPlaneta - port));
+        std::swap(planetOrder[port], planetOrder[selected]);
+    }
+
+    std::vector<int> planetPorts(brojPlaneta, -1);
+    for (int port = 0; port < PortCount; ++port)
+    {
+        planetPorts[planetOrder[port]] = port;
+    }
+
+    //napravi zvijezdu pretpostaljvam da je parent -1 zvijezda, kasnije bi se to moglo prosiriti sa -2 za galaksije itd...
+    std::string currentStar = starNames[static_cast<int>(randomUnit() * starNames.size())];
+    add(currentStar.c_str(), -1, 0, static_cast<int>(80 + randomUnit() * 1000), 0, 1, colors::Gold);
+
+
+    //za zvijezdu dodajem nasumicno generisane planete
+    const double orbitSlot = 6000.0 / brojPlaneta;
+    for (int i = 0; i < brojPlaneta; i++)
+    {
+        std::string currentPlanet = planetNames[static_cast<int>(randomUnit() * planetNames.size())];
+
+        double orbitJitter = (randomUnit() - 0.5) * 0.6;
+        double orbita = 300.0 + (i + 0.5 + orbitJitter) * orbitSlot;
+        double radijus = static_cast<int>(10 + randomUnit() * 40);
+        double faza = randomUnit() * 2.0 * Pi;
+        double period = static_cast<int>(orbita * 0.5 + randomUnit() * orbita * 2.0);
+        std::uint32_t color = PlanetColors[random() % PlanetColors.size()];
+
+        add(currentPlanet.c_str(), 0, orbita, radijus, faza, period, color, planetPorts[i]);
+    }
+
+    //za svaku planetu nasumicno nasumicni sateliti (uglavnom 0)
+
+    for (int i = 0; i < brojPlaneta; i++)
+    {
+        int brojSatelita = static_cast<int>(7 - randomUnit() * 10);
+        if (brojSatelita < 1) break;
+
+        for (int i = 0; i < brojSatelita; i++)
+        {
+			std::string currentSatellite = satelliteNames[static_cast<int>(randomUnit() * satelliteNames.size())];
+			double orbita = static_cast<int>(50 + randomUnit() * 200);
+			double radijus = static_cast<int>(5 + randomUnit() * 20);
+			double faza = randomUnit() * 2.0 * Pi;
+			double period = static_cast<int>(orbita * 0.5 + randomUnit() * orbita * 2.0);
+			std::uint32_t color = PlanetColors[random() % PlanetColors.size()];
+			add(currentSatellite.c_str(), i + 1, orbita, radijus, faza, period, color);
+        }
+    }
+}
+
+void World::teleportPlayer()
+{
+    _player._position = { 3500, 3500 };
+    _player._velocity = { 0, 0 };
+    _autopilot = false;
+}
+
+// Kreiranje planeta mjeseca i stanica sa parametrima orbita
+void World::createSystem()
+{
+    _bodies.clear();
+
+    auto add = [this](const char* name, int parent, double orbit, double radius, double phase, double period, std::uint32_t color, int port = -1)
+        {
+            Body body;
+            body._name = name;
+            body._parent = parent;
+            body._orbit = orbit;
+            body._radius = radius;
+            body._phase = phase;
+            body._period = period;
+            body._color = color;
+            body._port = port;
+            _bodies.push_back(body);
+        };
 
     add("SOL", -1, 0, 135, 0, 1, colors::Gold);
     add("Mercury", 0, 440, 17, 2.4, 480, colors::Brown);
@@ -176,6 +381,7 @@ void World::createSystem()
     add("Neptune", 0, 5180, 51, 5.9, 5600, colors::Blue);
     add("Triton", 21, 133, 14, 1.7, -260, colors::LightCyan);
     add("Kepler Haven", 0, 3920, 20, 0.15, 4100, colors::Green, 4);
+    add("Casino", 0, 1680, 26, 5.75, 1950, colors::Violet, CasinoPort);
 }
 
 
@@ -193,6 +399,26 @@ void World::updateOrbits()
 
         // Polozaj i brzina mjeseca ukljucuju kretanje roditelja 
         const auto& parent = _bodies[body._parent];
+        double speed = 2.0 * Pi / body._period;
+        double angle = body._phase + _time * speed;
+        body._position = parent._position + direction(angle) * body._orbit;
+        body._velocity = parent._velocity + direction(angle + Pi / 2.0) * (body._orbit * speed);
+    }
+}
+
+void World::updateMegaOrbits()
+{
+    for (auto& body : _megaBodies)
+    {
+        if (body._parent < 0)
+        {
+            body._position = {};
+            body._velocity = {};
+            continue;
+        }
+
+        // Polozaj i brzina mjeseca ukljucuju kretanje roditelja 
+        const auto& parent = _megaBodies[body._parent];
         double speed = 2.0 * Pi / body._period;
         double angle = body._phase + _time * speed;
         body._position = parent._position + direction(angle) * body._orbit;
@@ -249,6 +475,266 @@ void World::createTraffic()
     }
 }
 
+// Provjera da li je pozicija asteroida sigurna od Sunca, planeta, luka i igraca
+bool World::asteroidSpotSafe(Vec2 position, double radius, double playerClearance) const
+{
+    double fromOrigin = position.length();
+    if (fromOrigin < 360.0 + radius || fromOrigin > config::SystemBoundary - 40.0)
+    {
+        return false;
+    }
+
+    if (playerClearance > 0.0 && distance(position, _player._position) < playerClearance + radius)
+    {
+        return false;
+    }
+
+    for (const auto& body : _bodies)
+    {
+        double clearance = body._port >= 0
+            ? body._radius + config::SafeZoneRadius + config::AsteroidSafeClearance + radius
+            : body._radius + config::AsteroidSafeClearance + radius;
+        if (distance(position, body._position) < clearance)
+        {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+// Brzina asteroida zavisi od velicine uz nasumicnu varijaciju i smjer
+Vec2 World::randomAsteroidVelocity(double radius)
+{
+    double sizeFactor = std::clamp(
+        (radius - config::AsteroidMinRadius) / (config::AsteroidMaxRadius - config::AsteroidMinRadius),
+        0.0,
+        1.0);
+    // Manji asteroidi su u prosjeku nesto brzi, ali svi ostaju u postenom rasponu za izbjegavanje
+    double baseSpeed = config::AsteroidMinSpeed + (1.0 - sizeFactor * 0.45) * (config::AsteroidMaxSpeed - config::AsteroidMinSpeed) * (0.35 + 0.65 * randomUnit());
+    double speed = std::clamp(baseSpeed, config::AsteroidMinSpeed, config::AsteroidMaxSpeed);
+    return direction(randomUnit() * 2.0 * Pi) * speed;
+}
+
+// Generisanje pokretnih asteroida u pojasu i sirom sistema uz sigurne zone oko luka i igraca
+void World::createAsteroids()
+{
+    _asteroids.clear();
+    _asteroids.reserve(config::AsteroidCount);
+
+    for (int i = 0; i < config::AsteroidCount; ++i)
+    {
+        double radius = config::AsteroidMinRadius + randomUnit() * (config::AsteroidMaxRadius - config::AsteroidMinRadius);
+        Vec2 position;
+        bool placed = false;
+
+        for (int attempt = 0; attempt < 32; ++attempt)
+        {
+            double orbitRadius = 0.0;
+            if (i < config::AsteroidCount * 55 / 100)
+            {
+                // Glavni asteroidni pojas izmedju Marsa i Jupitera
+                orbitRadius = 1720.0 + randomUnit() * 440.0;
+            }
+            else if (i < config::AsteroidCount * 75 / 100)
+            {
+                // Unutrasnje i srednje prometne rute (Zemlja - Mars)
+                orbitRadius = 620.0 + randomUnit() * 1050.0;
+            }
+            else
+            {
+                // Vanjski solarni sistem
+                orbitRadius = 2250.0 + randomUnit() * 3150.0;
+            }
+
+            Vec2 candidate = direction(randomUnit() * 2.0 * Pi) * orbitRadius;
+            if (asteroidSpotSafe(candidate, radius, config::AsteroidPlayerSpawnClearance))
+            {
+                position = candidate;
+                placed = true;
+                break;
+            }
+        }
+
+        if (!placed)
+        {
+            position = direction(randomUnit() * 2.0 * Pi) * (1810.0 + randomUnit() * 250.0);
+        }
+
+        Asteroid rock;
+        rock._position = position;
+        rock._velocity = randomAsteroidVelocity(radius);
+        rock._radius = radius;
+        rock._angle = randomUnit() * 2.0 * Pi;
+        rock._spin = (randomUnit() * 2.0 - 1.0) * config::AsteroidMaxSpin;
+        _asteroids.push_back(rock);
+    }
+}
+
+void World::setAsteroidsActive(bool active)
+{
+    _asteroidsActive = active;
+}
+
+bool World::asteroidsActive() const
+{
+    return _asteroidsActive && _dockedPort < 0;
+}
+
+// Ponovno postavljanje unistenog asteroida daleko od igraca, brodova i sigurnih zona
+void World::respawnAsteroid(Asteroid& rock)
+{
+    constexpr double RespawnPlayerClearance = 680.0;
+    constexpr double RespawnShipClearance = 180.0;
+    double radius = config::AsteroidMinRadius + randomUnit() * (config::AsteroidMaxRadius - config::AsteroidMinRadius);
+    Vec2 position;
+    bool placed = false;
+
+    auto clearOfShips = [&](Vec2 candidate)
+    {
+        for (const auto& ship : _ships)
+        {
+            if (ship._hull > 0.0 && distance(candidate, ship._position) < RespawnShipClearance + radius)
+            {
+                return false;
+            }
+        }
+        return true;
+    };
+
+    for (int attempt = 0; attempt < 32; ++attempt)
+    {
+        double orbitRadius = attempt < 16
+            ? 1650.0 + randomUnit() * 650.0
+            : 650.0 + randomUnit() * 4650.0;
+        Vec2 candidate = direction(randomUnit() * 2.0 * Pi) * orbitRadius;
+        if (asteroidSpotSafe(candidate, radius, RespawnPlayerClearance) && clearOfShips(candidate))
+        {
+            position = candidate;
+            placed = true;
+            break;
+        }
+    }
+
+    if (placed)
+    {
+        rock._position = position;
+        rock._velocity = randomAsteroidVelocity(radius);
+    }
+    else
+    {
+        Vec2 awayDir = _player._position.length() > 1.0 ? (_player._position.unit() * -1.0) : Vec2{1.0, 0.0};
+        double rimAngle = std::atan2(awayDir._y, awayDir._x) + (randomUnit() * 2.0 - 1.0) * 0.6;
+        double speed = randomAsteroidVelocity(radius).length();
+        rock._position = direction(rimAngle) * (config::SystemBoundary - 70.0);
+        rock._velocity = direction(rimAngle + Pi + (randomUnit() * 2.0 - 1.0) * 0.6) * speed;
+    }
+
+    rock._radius = radius;
+    rock._angle = randomUnit() * 2.0 * Pi;
+    rock._spin = (randomUnit() * 2.0 - 1.0) * config::AsteroidMaxSpin;
+}
+
+// Eksplozija asteroida i njegovo cisto premjestanje izvan podrucja igraca
+void World::destroyAsteroid(Asteroid& rock)
+{
+    if (_asteroidExplosions.size() < 64)
+    {
+        AsteroidExplosion explosion;
+        explosion._position = rock._position;
+        explosion._velocity = rock._velocity * 0.25;
+        explosion._radius = rock._radius;
+        explosion._maximumLife = 0.48;
+        explosion._life = explosion._maximumLife;
+        explosion._seed = static_cast<int>(random() & 0x7fffffffu);
+        _asteroidExplosions.push_back(explosion);
+    }
+
+    respawnAsteroid(rock);
+}
+
+// Kontinuirano azuriranje pokretnih asteroida; aktivno samo u rezimu kontrole broda (freeroam)
+void World::updateAsteroids(double delta)
+{
+    if (!asteroidsActive())
+    {
+        return;
+    }
+
+    _asteroidTime += delta;
+    constexpr double SunClearance = 270.0;
+
+    for (auto& rock : _asteroids)
+    {
+        rock._position += rock._velocity * delta;
+        rock._angle = wrapAngle(rock._angle + rock._spin * delta);
+
+        // Odbijanje od Sunca
+        double sunDist = rock._position.length();
+        double minSunDist = SunClearance + rock._radius;
+        if (sunDist < minSunDist)
+        {
+            Vec2 normal = sunDist > 0.1 ? rock._position / sunDist : Vec2{1.0, 0.0};
+            rock._position = normal * (minSunDist + 2.0);
+            double inward = dot(rock._velocity, normal);
+            if (inward < 0.0)
+            {
+                rock._velocity = rock._velocity - normal * (2.0 * inward);
+            }
+        }
+
+        // Odbijanje od planeta i sigurnih zona luka kako asteroidi ne bi ulazili u pristane
+        for (std::size_t i = 1; i < _bodies.size(); ++i)
+        {
+            const auto& body = _bodies[i];
+            double minDist = body._port >= 0
+                ? body._radius + config::SafeZoneRadius + rock._radius
+                : body._radius + rock._radius + 4.0;
+            Vec2 offset = rock._position - body._position;
+            double dist = offset.length();
+            if (dist < minDist)
+            {
+                Vec2 normal = dist > 0.1 ? offset / dist : Vec2{1.0, 0.0};
+                rock._position = body._position + normal * (minDist + 2.0);
+                double inward = dot(rock._velocity, normal);
+                if (inward < 0.0)
+                {
+                    rock._velocity = rock._velocity - normal * (2.0 * inward);
+                }
+            }
+        }
+
+        // Obrada granica solarnog sistema bez pojavljivanja direktno ispred igraca
+        double boundDist = rock._position.length();
+        if (boundDist > config::SystemBoundary)
+        {
+            Vec2 radial = rock._position / boundDist;
+            Vec2 wrapped = radial * -(config::SystemBoundary - 50.0);
+            if (asteroidSpotSafe(wrapped, rock._radius, config::AsteroidWrapPlayerClearance))
+            {
+                rock._position = wrapped;
+            }
+            else
+            {
+                double speed = std::clamp(rock._velocity.length(), config::AsteroidMinSpeed, config::AsteroidMaxSpeed);
+                for (int attempt = 0; attempt < 16; ++attempt)
+                {
+                    double rimAngle = randomUnit() * 2.0 * Pi;
+                    Vec2 candidate = direction(rimAngle) * (config::SystemBoundary - 60.0);
+                    if (asteroidSpotSafe(candidate, rock._radius, config::AsteroidWrapPlayerClearance))
+                    {
+                        rock._position = candidate;
+                        // Usmjeravamo asteroid nazad ka unutrasnjosti sistema uz blagi ugao
+                        double inwardAngle = rimAngle + Pi + (randomUnit() * 2.0 - 1.0) * 0.85;
+                        rock._velocity = direction(inwardAngle) * speed;
+                        break;
+                    }
+                }
+            }
+        }
+    }
+}
+
 // Jedan korak simulacije sa ulaznim komandama igraca
 void World::step(double delta, const Input& input)
 {
@@ -264,6 +750,7 @@ void World::step(double delta, const Input& input)
 
     
     updateOrbits();
+    updateAsteroids(delta);
     updatePlayer(delta, input);
     trace(config::HowFine); // -------------  Muky4132  ------------
     updateTraffic(delta);
@@ -365,6 +852,8 @@ void World::updatePlayer(double delta, const Input& input)
 
     _player._cooldown = std::max(0.0, _player._cooldown - delta);
 
+    _player._spreadCooldown = std::max(0.0, _player._spreadCooldown - delta);//Din
+
     _player._hitTime = std::max(0.0, _player._hitTime - delta);
 
     _player._thrusting = false;
@@ -376,6 +865,7 @@ void World::updatePlayer(double delta, const Input& input)
         return;
     }
 
+    const Vec2 startingPosition = _player._position;
 
     // ------------------------------------------------------------
     // 2. Boravak na planeti
@@ -539,7 +1029,9 @@ void World::updatePlayer(double delta, const Input& input)
         // Automatski prilagodjavamo orijentaciju i brzinu broda
         steer(_player, target, autopilotSpeed, delta);
 
-        _fuel = std::max(0.0, _fuel - delta * config::FuelConsumption);
+        const double consumed = std::min(_fuel, delta * config::FuelConsumption);
+        _fuel -= consumed;
+        _statistics._fuelConsumed = std::min(1.0e12, _statistics._fuelConsumed + consumed);
 
         // Ako je odrediste fiksna tacka i brod je dovoljno blizu, prekidamo rad autopilota
         // Ako pratimo nebesko tijelo, autopilot ostaje aktivan
@@ -607,7 +1099,9 @@ void World::updatePlayer(double delta, const Input& input)
                 fuelConsumption = config::BoostFuelConsumption;
             }
 
-            _fuel = std::max(0.0, _fuel - delta * fuelConsumption);
+            const double consumed = std::min(_fuel, delta * fuelConsumption);
+            _fuel -= consumed;
+            _statistics._fuelConsumed = std::min(1.0e12, _statistics._fuelConsumed + consumed);
 
             _player._thrusting = true;
         }
@@ -652,6 +1146,7 @@ void World::updatePlayer(double delta, const Input& input)
     _player._position += _player._velocity * delta;
 
     collide(_player, delta);
+    _statistics._distanceTravelled = std::min(1.0e12, _statistics._distanceTravelled + distance(startingPosition, _player._position));
 
 
     // ------------------------------------------------------------
@@ -673,6 +1168,12 @@ void World::updatePlayer(double delta, const Input& input)
     if (input._fire && !inSafeZone(_player._position))
     {
         fire(_player);
+    }
+
+    if (input._spreadFire && !inSafeZone(_player._position) && _player._spreadCooldown <= 0.0)
+    {
+        spreadFire(_player);
+        _player._spreadCooldown = config::PlayerSpreadFireCooldown;
     }
 }
 
@@ -746,21 +1247,31 @@ void World::collide(Ship& ship, double delta)
         }
     }
 
-    for (const auto& rock : _asteroids)
+    if (asteroidsActive() && ship._hull > 0.0)
     {
-        if (distance(ship._position, rock._position) < rock._radius + 9.0)
+        for (auto& rock : _asteroids)
         {
-            Vec2 normal = (ship._position - rock._position).unit();
-            if (normal.length() < 0.1)
+            if (distance(ship._position, rock._position) < rock._radius + 9.0)
             {
-                normal = {1.0, 0.0};
+                Vec2 normal = (ship._position - rock._position).unit();
+                if (normal.length() < 0.1)
+                {
+                    normal = {1.0, 0.0};
+                }
+
+                double impact = (ship._velocity - rock._velocity).length();
+                double damage = 8.0 + rock._radius * 0.8 + impact * 0.03;
+
+                // Asteroid odmah eksplodira i premjesta se daleko da ne nanosi ponovljenu stetu
+                destroyAsteroid(rock);
+                ship._velocity += normal * 40.0;
+                hit(ship, damage, -1);
+
+                if (ship._hull <= 0.0)
+                {
+                    break;
+                }
             }
-
-            hit(ship, std::max(0.0, ship._velocity.length() - 50.0) * 0.025, -1);
-
-            ship._position = rock._position + normal * (rock._radius + 10.0);
-
-            ship._velocity = normal * 45.0;
         }
     }
 }
@@ -782,6 +1293,38 @@ void World::fire(Ship& ship)
     shot._damage = ship._id == 0 ? config::PlayerDamage + config::DamageUpgrade * _levels[1] : config::NpcDamage;
 
     _shots.push_back(shot);
+    if (ship._id == 0)
+    {
+        _statistics._projectilesFired = std::min(10000000, _statistics._projectilesFired + 1);
+    }
+    ship._cooldown = ship._id == 0 ? config::PlayerFireCooldown : config::NpcFireCooldown;
+}
+
+void World::spreadFire(Ship& ship)//Din
+{
+    if (ship._cooldown > 0.0 || ship._hull <= 0.0 || _shots.size() >= config::MaxProjectiles)
+    {
+        return;
+    }
+    double spreadAngle = Pi / 12.0; // 15 degrees
+    int numProjectiles = 3;
+    for (int i = 0; i < numProjectiles; ++i)
+    {
+        double angleOffset = spreadAngle * (static_cast<double>(i) / (numProjectiles - 1) - 0.5);
+        Shot shot;
+        shot._position = ship._position + direction(ship._heading + angleOffset) * 20.0;
+        shot._velocity = direction(ship._heading + angleOffset) * config::ProjectileSpeed + ship._velocity;
+        shot._life = config::ProjectileLifetime;
+        shot._owner = ship._id;
+        shot._faction = ship._faction;
+        shot._damage = ship._id == 0 ? config::PlayerDamage + config::DamageUpgrade * _levels[1] : config::NpcDamage;
+        shot._weapon = WeaponType::Spread; // Postavljanje pucnja na tip Spread
+        _shots.push_back(shot);
+        if (ship._id == 0)
+        {
+            _statistics._projectilesFired = std::min(10000000, _statistics._projectilesFired + 1);
+        }
+    }
     ship._cooldown = ship._id == 0 ? config::PlayerFireCooldown : config::NpcFireCooldown;
 }
 
@@ -801,6 +1344,11 @@ void World::hit(Ship& ship, double damage, int attacker)
     if (attacker >= 0)
     {
         ship._lastAttacker = attacker;
+    }
+
+    if (attacker == 0 && ship._id != 0)
+    {
+        _statistics._projectilesHit = std::min(_statistics._projectilesFired, _statistics._projectilesHit + 1);
     }
 
     if (damage > 2.0)
@@ -831,6 +1379,7 @@ void World::destroy(Ship& ship)
     _salvage.push_back({ship._position, static_cast<int>(random() % GoodsCount), 3 + static_cast<int>(random() % 6), config::DroppedSalvageLifetime});
     if (ship._lastAttacker == 0)
     {
+        _statistics._shipsDestroyed = std::min(10000000, _statistics._shipsDestroyed + 1);
         if (ship._faction == Faction::Pirate)
         {
             _credits += config::PirateBounty;
@@ -876,6 +1425,20 @@ void World::updateCombat(double delta)
             {
                 shot._life = 0.0;
                 break;
+            }
+        }
+
+        // Laser unistava asteroid uz eksploziju bez nanosenja stete brodovima
+        if (shot._life > 0.0 && asteroidsActive())
+        {
+            for (auto& rock : _asteroids)
+            {
+                if (intersects(rock._position, rock._radius + 4.0))
+                {
+                    destroyAsteroid(rock);
+                    shot._life = 0.0;
+                    break;
+                }
             }
         }
 
@@ -936,6 +1499,17 @@ void World::updateEffects(double delta)
         return particle._life <= 0.0;
     }), _particles.end());
 
+    for (auto& explosion : _asteroidExplosions)
+    {
+        explosion._position += explosion._velocity * delta;
+        explosion._life -= delta;
+    }
+
+    _asteroidExplosions.erase(std::remove_if(_asteroidExplosions.begin(), _asteroidExplosions.end(), [](const AsteroidExplosion& explosion)
+    {
+        return explosion._life <= 0.0;
+    }), _asteroidExplosions.end());
+
     for (auto& crate : _salvage)
     {
         crate._life -= delta;
@@ -945,6 +1519,10 @@ void World::updateEffects(double delta)
     {
         return crate._life <= 0.0 || crate._quantity <= 0;
     }), _salvage.end());
+    
+    std::string pickupMsg;
+    _pickups.update(_player, _dockedPort, _fuel, _player._hull, pickupMsg);
+        if (!pickupMsg.empty()) message(pickupMsg);
 }
 
 // Pristajanje ili polijetanje u zavisnosti od trenutnog stanja broda
@@ -985,7 +1563,7 @@ void World::dockOrLaunch()
     _dockedPort = port;
     _partner = -1;
     cancelCourse();
-    message(std::string("Docked at ") + portName(port) + ". Market and ship services available.");
+    message(std::string("Docked at ") + portName(port) + (port == CasinoPort ? ". Welcome to the Blackjack tables!" : ". Market and ship services available."));
     finishContract();
 }
 
@@ -1040,6 +1618,10 @@ void World::collectSalvage()
     }
 
     message(collected > 0 ? "Recovered " + std::to_string(collected) + " cargo units." : "No salvage in range, or cargo hold full.");
+
+    std::string pickupMsg;
+    _pickups.collectManual(_player, _dockedPort, _fuel, _player._hull, pickupMsg);
+        if (!pickupMsg.empty()) message(pickupMsg);
 }
 
 // Povratak broda u luku uz odgovarajuce troskove
@@ -1135,6 +1717,16 @@ const std::vector<Body>& World::bodies() const
     return _bodies;
 }
 
+const std::vector<Body>& World::megaBodies() const
+{
+    return _megaBodies;
+}
+
+const std::vector<Body>& World::jumpGates() const
+{
+    return _jumpGates;
+}
+
 const std::vector<Ship>& World::ships() const
 {
     return _ships;
@@ -1158,6 +1750,11 @@ const std::vector<Salvage>& World::salvage() const
 const std::vector<Asteroid>& World::asteroids() const
 {
     return _asteroids;
+}
+
+const std::vector<AsteroidExplosion>& World::asteroidExplosions() const
+{
+    return _asteroidExplosions;
 }
 
 const std::deque<std::string>& World::log() const
@@ -1185,9 +1782,30 @@ int World::credits() const
     return _credits;
 }
 
+const Statistics& World::statistics() const
+{
+    return _statistics;
+}
+
+bool World::adjustCredits(int delta)
+{
+    if (delta < 0 && _credits + delta < 0)
+    {
+        return false;
+    }
+
+    _credits = std::clamp(_credits + delta, 0, config::MaximumCredits);
+    return true;
+}
+
 int World::dockedPort() const
 {
     return _dockedPort;
+}
+
+bool World::isDockedAtCasino() const
+{
+    return _dockedPort == CasinoPort;
 }
 
 int World::tradingPartner() const
@@ -1228,6 +1846,11 @@ double World::fuel() const
 double World::time() const
 {
     return _time;
+}
+
+double World::asteroidTime() const
+{
+    return _asteroidTime;
 }
 
 double World::shieldMaximum() const
