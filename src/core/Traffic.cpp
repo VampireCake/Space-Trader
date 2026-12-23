@@ -28,7 +28,8 @@ namespace space
 // Ako nema prepreka, vraca originalnu destinaciju
     Vec2 clearCourse(const Ship& ship, Vec2 goal,
         const std::vector<Body>& bodies,
-        const std::vector<Asteroid>& rocks)
+        const std::vector<Asteroid>& rocks,
+        int courseBody)
     {
         constexpr double BaseLookAhead = 180.0;
         constexpr double SpeedLookAheadFactor = 2.0;
@@ -136,6 +137,14 @@ namespace space
         // Provjeravamo sva nebeska tijela
         for (std::size_t index = 0; index < bodies.size(); ++index)
         {
+            //Odredisna planeta nije prepreka brodu igraca.
+                if (ship._id == 0 && courseBody >= 0 &&
+                    static_cast<int>(index) == courseBody)
+                {
+                    continue;
+                }
+
+   
             const auto& body = bodies[index];
 
             // Procjenjujemo buducu poziciju tijela jer se i ono krece
@@ -156,11 +165,16 @@ namespace space
         for (const auto& rock : rocks)
         {
             double safetyRadius = rock._radius + AsteroidSafetyMargin;
-
+            Vec2 predictedPosition = rock._position + rock._velocity * BodyPredictionTime; // MERJEM
             avoidObstacle(rock._position, safetyRadius);
         }
 
         return temporaryGoal;
+    }
+
+    Vec2 World::clearCourse(const Ship& ship, Vec2 goal) const
+    {
+        return ::space::clearCourse(ship, goal, _bodies, _asteroids, _courseBody);
     }
 
 // Provjerava da li se izmedju broda i mete nalazi nebesko tijelo
@@ -549,7 +563,7 @@ namespace space
             // ------------------------------------------------------------
 
             // Po potrebi mijenjamo destinaciju radi obilaska prepreka
-            goal = clearCourse(ship, goal, _bodies, _asteroids);
+            goal = clearCourse(ship, goal);
 
             // Pamtimo orijentaciju prije korekcije kretanja
             double previousHeading = ship._heading;

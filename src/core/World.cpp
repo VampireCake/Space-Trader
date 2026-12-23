@@ -161,6 +161,8 @@ void World::resetSecond(std::uint32_t seed)
     _time = 0.0;
     _fuel = config::MaximumFuel;
     _marketClock = 0.0;
+    // MERJEM [HISTORIJA CIJENA] Reset uzorkovanja za novu igru.
+    _priceHistoryClock = 0.0;
     _grace = config::StartingGrace;
     _credits = config::StartingCredits;
     _dockedPort = 0;
@@ -1010,6 +1012,9 @@ void World::updatePlayer(double delta, const Input& input)
 
             target = radialOffset + tangentOffset;
         }
+        // MERJEM Izbjegavamo planete i asteroide istom logikom kao NPC brodovi
+       // [POBOLJSANI AUTOPILOT] Izbjegava planete i asteroide istom logikom kao NPC brodovi.
+        target = clearCourse(_player, target);
 
         // --------------------------------------------------------
         // Kretanje prema odredistu
@@ -1754,7 +1759,12 @@ const Market& World::market(int port) const
 {
     return _markets.at(static_cast<std::size_t>(port));
 }
-
+// MERJEM [HISTORIJA CIJENA] Historija dostupna Canvas UI grafikonu.
+const std::deque<PriceSample>& World::priceHistory(int port, int good) const
+{
+    return _markets.at(static_cast<std::size_t>(port))
+        ._priceHistory.at(static_cast<std::size_t>(good));
+}
 int World::credits() const
 {
     return _credits;
