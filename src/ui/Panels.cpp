@@ -4,7 +4,9 @@
 #include <array>
 #include <cctype>
 #include <cmath>
+#include <iomanip>
 #include <numeric>
+#include <sstream>
 
 namespace space
 {
@@ -652,6 +654,65 @@ namespace space
             text(x + 30, row, labels[i], colors::Muted, 13);
             text(x + 420, row, values[i], colors::Gold, 16);
         }
+    }
+
+    void Scene::drawStatistics(const World& world)
+    {
+        const auto& statistics = world.statistics();
+        const double panelWidth = std::min(620.0, _viewportWidth - 80.0);
+        const double panelHeight = 430.0;
+        const double x = (_viewportWidth - panelWidth) * 0.5;
+        const double y = HeaderHeight + (_view._height - HeaderHeight - FooterHeight - panelHeight) * 0.5;
+
+        auto decimal = [](double value)
+        {
+            std::ostringstream stream;
+            stream << std::fixed << std::setprecision(1) << value;
+            return stream.str();
+        };
+
+        rectangle(0, HeaderHeight, _viewportWidth, _view._height - HeaderHeight - FooterHeight, colors::DarkPanel);
+        rectangle(x, y, panelWidth, panelHeight, colors::Panel);
+        rectangle(x, y, panelWidth, 3.0, colors::Gold);
+        text(x + 28.0, y + 34.0, "VOYAGE STATISTICS", colors::Gold, 22);
+        button(_viewportWidth - 133.0, y + 22.0, 72.0, "Close", ClosePanel);
+
+        const double accuracy = statistics._projectilesFired > 0
+            ? 100.0 * statistics._projectilesHit / statistics._projectilesFired
+            : 0.0;
+        const double left = x + 34.0;
+        const double valueX = x + panelWidth - 190.0;
+        const double firstY = y + 92.0;
+        const double rowHeight = 46.0;
+
+        const std::string labels[] =
+        {
+            "Distance travelled",
+            "Fuel consumed",
+            "Projectiles fired",
+            "Accuracy",
+            "Ships destroyed",
+            "Trade earnings"
+        };
+        const std::string values[] =
+        {
+            decimal(statistics._distanceTravelled) + " u",
+            decimal(statistics._fuelConsumed),
+            std::to_string(statistics._projectilesFired),
+            decimal(accuracy) + "%",
+            std::to_string(statistics._shipsDestroyed),
+            std::to_string(statistics._tradeEarnings) + " cr"
+        };
+
+        for (int i = 0; i < 6; ++i)
+        {
+            const double rowY = firstY + i * rowHeight;
+            text(left, rowY, labels[i], colors::LightGray, 14);
+            text(valueX, rowY, values[i], colors::Green, 15);
+            line({ left, rowY + 24.0 }, { x + panelWidth - 34.0, rowY + 24.0 }, colors::Border);
+        }
+
+        text(left, y + panelHeight - 28.0, "Accuracy = player hits / projectiles fired.", colors::Muted, 11);
     }
 
 }

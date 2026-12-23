@@ -54,6 +54,8 @@ add_library(SpaceTraderCore STATIC
     src/core/Traffic.cpp
     src/core/Economy.cpp
     src/core/Persistence.cpp
+    src/core/FuelAndRepair.h
+    src/core/FuelAndRepair.cpp
     src/core/BlackjackGame.h
     src/core/BlackjackGame.cpp
 )

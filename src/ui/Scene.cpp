@@ -410,7 +410,14 @@ namespace space
         {
             _buttons.clear();
             _sliders.clear();
-            PauseMenu::compose(state._width, state._height, state, _commands, _buttons);
+            if (state._statistics)
+            {
+                drawStatistics(world);
+            }
+            else
+            {
+                PauseMenu::compose(state._width, state._height, state, _commands, _buttons);
+            }
         }
 
         return _commands;

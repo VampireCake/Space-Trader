@@ -116,12 +116,7 @@ void World::reset(std::uint32_t seed)
     _partner = -1;
     _reputation = 0;
     _kills = 0;
-    _distanceTraveled = 0.0;
-    _fuelUsed = 0.0;
-    _shotsFired = 0;
-    _shotsHit = 0;
-    _shipsDestroyed = 0;
-    _tradeProfit = 0;
+    _statistics = {};
     _autopilot = false;
     _courseBody = -1;
     _won = false;
@@ -175,6 +170,7 @@ void World::resetSecond(std::uint32_t seed)
     _partner = -1;
     _reputation = 0;
     _kills = 0;
+    _statistics = {};
     _autopilot = false;
     _courseBody = -1;
     _won = false;
@@ -871,6 +867,7 @@ void World::updatePlayer(double delta, const Input& input)
         return;
     }
 
+    const Vec2 startingPosition = _player._position;
 
     // ------------------------------------------------------------
     // 2. Boravak na planeti
@@ -1038,7 +1035,9 @@ void World::updatePlayer(double delta, const Input& input)
         // Automatski prilagodjavamo orijentaciju i brzinu broda
         steer(_player, target, autopilotSpeed, delta);
 
-        _fuel = std::max(0.0, _fuel - delta * config::FuelConsumption);
+        const double consumed = std::min(_fuel, delta * config::FuelConsumption);
+        _fuel -= consumed;
+        _statistics._fuelConsumed = std::min(1.0e12, _statistics._fuelConsumed + consumed);
 
         // Ako je odrediste fiksna tacka i brod je dovoljno blizu, prekidamo rad autopilota
         // Ako pratimo nebesko tijelo, autopilot ostaje aktivan
@@ -1106,7 +1105,9 @@ void World::updatePlayer(double delta, const Input& input)
                 fuelConsumption = config::BoostFuelConsumption;
             }
 
-            _fuel = std::max(0.0, _fuel - delta * fuelConsumption);
+            const double consumed = std::min(_fuel, delta * fuelConsumption);
+            _fuel -= consumed;
+            _statistics._fuelConsumed = std::min(1.0e12, _statistics._fuelConsumed + consumed);
 
             _player._thrusting = true;
         }
@@ -1152,6 +1153,7 @@ void World::updatePlayer(double delta, const Input& input)
     _player._position += _player._velocity * delta;
 
     collide(_player, delta);
+    _statistics._distanceTravelled = std::min(1.0e12, _statistics._distanceTravelled + distance(startingPosition, _player._position));
 
 
     // ------------------------------------------------------------
@@ -1300,7 +1302,35 @@ void World::fire(Ship& ship)
     _shots.push_back(shot);
     if (ship._id == 0)
     {
-        ++_shotsFired;
+        _statistics._projectilesFired = std::min(10000000, _statistics._projectilesFired + 1);
+    }
+    ship._cooldown = ship._id == 0 ? config::PlayerFireCooldown : config::NpcFireCooldown;
+}
+
+void World::spreadFire(Ship& ship)//Din
+{
+    if (ship._cooldown > 0.0 || ship._hull <= 0.0 || _shots.size() >= config::MaxProjectiles)
+    {
+        return;
+    }
+    double spreadAngle = Pi / 12.0; // 15 degrees
+    int numProjectiles = 3;
+    for (int i = 0; i < numProjectiles; ++i)
+    {
+        double angleOffset = spreadAngle * (static_cast<double>(i) / (numProjectiles - 1) - 0.5);
+        Shot shot;
+        shot._position = ship._position + direction(ship._heading + angleOffset) * 20.0;
+        shot._velocity = direction(ship._heading + angleOffset) * config::ProjectileSpeed + ship._velocity;
+        shot._life = config::ProjectileLifetime;
+        shot._owner = ship._id;
+        shot._faction = ship._faction;
+        shot._damage = ship._id == 0 ? config::PlayerDamage + config::DamageUpgrade * _levels[1] : config::NpcDamage;
+        shot._weapon = WeaponType::Spread; // Postavljanje pucnja na tip Spread
+        _shots.push_back(shot);
+        if (ship._id == 0)
+        {
+            _statistics._projectilesFired = std::min(10000000, _statistics._projectilesFired + 1);
+        }
     }
     ship._cooldown = ship._id == 0 ? config::PlayerFireCooldown : config::NpcFireCooldown;
 }
@@ -1347,6 +1377,11 @@ void World::hit(Ship& ship, double damage, int attacker)
         ship._lastAttacker = attacker;
     }
 
+    if (attacker == 0 && ship._id != 0)
+    {
+        _statistics._projectilesHit = std::min(_statistics._projectilesFired, _statistics._projectilesHit + 1);
+    }
+
     if (damage > 2.0)
     {
         burst(ship._position, absorbed > 0.0 ? colors::LightCyan : colors::Orange, 5);
@@ -1375,7 +1410,7 @@ void World::destroy(Ship& ship)
     _salvage.push_back({ship._position, static_cast<int>(random() % GoodsCount), 3 + static_cast<int>(random() % 6), config::DroppedSalvageLifetime});
     if (ship._lastAttacker == 0)
     {
-        ++_shipsDestroyed;
+        _statistics._shipsDestroyed = std::min(10000000, _statistics._shipsDestroyed + 1);
         if (ship._faction == Faction::Pirate)
         {
             _credits += config::PirateBounty;
@@ -1785,6 +1820,11 @@ const std::deque<PriceSample>& World::priceHistory(int port, int good) const
 int World::credits() const
 {
     return _credits;
+}
+
+const Statistics& World::statistics() const
+{
+    return _statistics;
 }
 
 bool World::adjustCredits(int delta)

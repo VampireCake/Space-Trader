@@ -77,7 +77,7 @@ namespace space
                 _casinoAnim.update(elapsed);
             }
 
-            _accumulator += std::min(elapsed, 0.15);
+            _accumulator += std::min(elapsed, 0.15) * _view._simulationSpeed;
             constexpr double fixedStep = config::FixedStep;
             while (_accumulator >= fixedStep)
             {
@@ -547,9 +547,26 @@ namespace space
             break;
         case Pause:
             _view._paused = !_view._paused;
+            if (!_view._paused)
+            {
+                _view._statistics = false;
+            }
             break;
         case Resume:
             _view._paused = false;
+            _view._statistics = false;
+            break;
+        case Statistics:
+            _view._statistics = true;
+            break;
+        case SimulationSpeed1:
+            _view._simulationSpeed = 1;
+            break;
+        case SimulationSpeed2:
+            _view._simulationSpeed = 2;
+            break;
+        case SimulationSpeed4:
+            _view._simulationSpeed = 4;
             break;
         case ExitGame:
             _exitRequested = true;
@@ -782,7 +799,11 @@ namespace space
             setZoomLevel(zoomLevel() - 1);
             break;
         case ClosePanel:
-            _view._stats = false;
+            if (_view._statistics)
+            {
+                _view._statistics = false;
+                break;
+            }
             if (_view._paused)
             {
                 _view._paused = false;

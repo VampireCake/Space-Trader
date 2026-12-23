@@ -168,6 +168,16 @@ struct Input
     bool _spreadFire = false;//Din
 };
 
+struct Statistics
+{
+    double _distanceTravelled = 0.0;
+    double _fuelConsumed = 0.0;
+    int _projectilesFired = 0;
+    int _projectilesHit = 0;
+    int _shipsDestroyed = 0;
+    int _tradeEarnings = 0;
+};
+
 class World
 {
 public:
@@ -215,6 +225,7 @@ public:
     const std::deque<PriceSample>& priceHistory(int port, int good) const; // dodatak Merjem
     const PickupSystem& pickups() const { return _pickups; }  //DODATAK BUZA
     int credits() const;
+    const Statistics& statistics() const;
     int dockedPort() const;
     bool isDockedAtCasino() const;
     int tradingPartner() const;
@@ -285,6 +296,7 @@ private:
     int _partner = -1;
     int _reputation = 0;
     int _kills = 0;
+    Statistics _statistics;
     bool _autopilot = false;
     bool _asteroidsActive = true;
     Vec2 _course;
