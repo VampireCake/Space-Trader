@@ -301,6 +301,19 @@ namespace space
             text(65, _view._height / 2 - 40, "CAPTAIN DISABLED", colors::Red, 22);
             text(65, _view._height / 2 - 2, "R calls a rescue tug. Cargo is lost; " + std::to_string(100 / config::RescueCreditDivisor) + "% of credits pays the recovery fee.", colors::LightGray, 12);
         }
+
+        if (_view._followShip >= 0) //beli
+        {
+            for (const auto& ship : world.ships())
+            {
+                if (ship._id == _view._followShip)
+                {
+                    text(_viewportWidth * 0.5 - 150, 83, "FOLLOWING: " + ship._name + "  " + integer(distance(ship._position, world.player()._position)) + " u", colors::Green, 13);
+                    break;
+                }
+            }
+        }
+
     }
 
     void Scene::drawSpeedometer(double speed)//Din

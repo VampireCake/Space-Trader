@@ -118,4 +118,7 @@ inline constexpr double RespawnDelay = 60.0;
 inline constexpr double RespawnVariation = 35.0;
 inline constexpr double DroppedSalvageLifetime = 240.0;
 inline constexpr int PirateBounty = 350;
+
+inline constexpr double FollowShipRadius = 150.0; //beli
+inline constexpr double FollowShipDistance = 30.0;	//beli
 }

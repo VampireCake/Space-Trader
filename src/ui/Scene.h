@@ -160,6 +160,7 @@ namespace space
         bool _help = false;
         int _confirmation = 0;
         int _tradeQuantity = 5;
+		int _followShip = -1; //beli
         MarketSortBy _marketSortBy = MarketSortBy::Name;
         bool _marketSortAscending = true;
         int _selectedBody = 3;
@@ -207,7 +208,7 @@ namespace space
 
 		Vec2 _playerPosition;
 		double _shieldMaxium = 1.0;
-        void corners(Vec2 center, double half, std::uint32_t color);
+        void corners(Vec2 center, double half, std::uint32_t color); //beli
 
 
         // Modalni panel privremeno blokira dugmad osnovnog interfejsa

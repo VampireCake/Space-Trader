@@ -8,7 +8,7 @@ Vedad Kozica 8, 6, 14\
 Din Softic 22,12\
 Imran Seta \
 Haris Torlak radim 30 \
-Ahmed Bijelonja 17,2,3\
+Ahmed Bijelonja 17,2,3 +random code\
 Mustafa Ceho 20, 5\
 Nikola Janjic  1, 9\
 Emin Buza 18, 19 \

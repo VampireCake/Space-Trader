@@ -768,7 +768,7 @@ void World::step(double delta, const Input& input)
 }
 
 // Postavljanje cilja automatske navigacije
-void World::setCourse(Vec2 position, int body)
+void World::setCourse(Vec2 position, int body , bool info)
 {
     if (!std::isfinite(position._x) || !std::isfinite(position._y) || _dockedPort >= 0 || _player._hull <= 0.0)
     {
@@ -783,7 +783,10 @@ void World::setCourse(Vec2 position, int body)
     _course = position;
     _courseBody = body >= 0 && body < static_cast<int>(_bodies.size()) ? body : -1;
     _autopilot = true;
-    message(_courseBody >= 0 ? "Approach set: " + _bodies[_courseBody]._name + ". E to dock." : "Waypoint set.");
+    if (info) //beli
+    { 
+        message(_courseBody >= 0 ? "Approach set: " + _bodies[_courseBody]._name + ". E to dock." : "Waypoint set.");
+    }
 }
 
 // Iskljucivanje automatske navigacije
