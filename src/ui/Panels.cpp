@@ -113,6 +113,7 @@ namespace space
         headerButton(65, "Save", Save);
         headerButton(65, "Load", Load);
         headerButton(65, "Help", Help, _view._help);
+        headerButton(60, "T  Stats", Stats, _view._stats);
         text(_view._width - 270, 18, integer(world.credits()) + " cr", colors::Gold, 22);
         text(_view._width - 270, 46, "GOAL:  " + std::to_string(config::VictoryCredits), colors::Muted, 10);
 
@@ -528,6 +529,37 @@ namespace space
             gauge(x + 142, y + 84, 112, "SHIELD " + integer(ship._shield), std::min(1.0, ship._shield / config::BaseShield), colors::Violet);
             break;
 
+        }
+    }
+    void Scene::drawStats(const World& world)
+    {
+        rectangle(0, HeaderHeight, _viewportWidth, _view._height - HeaderHeight - FooterHeight, colors::DarkPanel);
+        double x = 35;
+        double y = HeaderHeight + (_view._height - HeaderHeight - FooterHeight - 400.0) / 2;
+        rectangle(x, y, _viewportWidth - 70, 400, colors::Panel);
+        rectangle(x, y, 3, 400, colors::Green);
+        text(x + 26, y + 22, "Statistics", colors::Text, 24);
+        button(_viewportWidth - 133, y + 22, 72, "Close", ClosePanel);
+
+        double accuracy = world.shotsFired() > 0 ? 100.0 * world.shotsHit() / world.shotsFired() : 0.0;
+
+        const std::string labels[] = { "DISTANCE TRAVELED", "FUEL USED", "SHOTS FIRED", "ACCURACY", "SHIPS DESTROYED", "TRADE PROFIT" };
+        const std::string values[] =
+        {
+            integer(world.distanceTraveled()) + " u",
+            integer(world.fuelUsed()),
+            std::to_string(world.shotsFired()),
+            integer(accuracy) + "%",
+            std::to_string(world.shipsDestroyed()),
+            std::to_string(world.tradeProfit()) + " cr"
+        };
+
+        for (int i = 0; i < 6; ++i)
+        {
+            double row = y + 90 + i * 45;
+            rectangle(x + 16, row - 8, _viewportWidth - 102, 38, i % 2 == 0 ? colors::Button : colors::Panel);
+            text(x + 30, row, labels[i], colors::Muted, 13);
+            text(x + 420, row, values[i], colors::Gold, 16);
         }
     }
 

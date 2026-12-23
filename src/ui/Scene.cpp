@@ -377,7 +377,7 @@ namespace space
         drawTooltip();
 
         // Dok je panel otvoren osnovni interfejs se vidi ali dugmad nisu aktivna
-        _buttonsEnabled = !state._market && !state._casino && !state._help && state._confirmation == 0;
+        _buttonsEnabled = !state._market && !state._help && !state._stats && state._confirmation == 0;
         drawHud(world);
         _buttonsEnabled = true;
 
@@ -389,6 +389,10 @@ namespace space
         else if (state._help)
         {
             drawHelp();
+        }
+        else if (state._stats)
+        {
+            drawStats(world);
         }
         else if (state._casino && blackjack != nullptr)
         {
