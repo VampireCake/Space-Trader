@@ -77,7 +77,7 @@ namespace space
 		button(commands, buttons, buttonX, y + 125.0, buttonWidth, "Save", Save, state._mouse);
 		button(commands, buttons, buttonX, y + 163.0, buttonWidth, "Load", Load, state._mouse);
 		button(commands, buttons, buttonX, y + 201.0, buttonWidth, "Exit", ExitGame, state._mouse);
-		button(commands, buttons, buttonX, y + 239.0, buttonWidth, "Statistics", Statistics, state._mouse);
+		button(commands, buttons, buttonX, y + 239.0, buttonWidth, "Stats", Stats, state._mouse);
 
 		text(commands, buttonX, y + 270.0, "DISPLAY", colors::Gold, 13);
 		checkbox(commands, buttons, buttonX, y + 292.0, "Orbits", ToggleOrbits, state._visibility._orbits, state._mouse);

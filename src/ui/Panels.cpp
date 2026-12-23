@@ -252,20 +252,41 @@ namespace space
         text(24, bottom + 12, "FLIGHT RECORDER", colors::Green, 10);
         if (!world.log().empty())
         {
-            // Skracujemo poruku prema raspolozivoj sirini koristeci pribliznu sirinu znaka
-            std::string message = world.log().front();
-            std::size_t maximum = static_cast<std::size_t>((_viewportWidth - 48) / 7.0);
-            if (message.size() > maximum)
+            const auto& log = world.log();
+            const std::size_t visibleRows = 2;
+            const std::size_t maximumOffset = log.size() > visibleRows ? log.size() - visibleRows : 0;
+            _view._logOffset = std::clamp(_view._logOffset, 0, static_cast<int>(maximumOffset));
+
+            for (std::size_t row = 0; row < visibleRows; ++row)
             {
-                message = message.substr(0, maximum - 3) + "...";
+                const std::size_t index = static_cast<std::size_t>(_view._logOffset) + row;
+                if (index >= log.size())
+                {
+                    break;
+                }
+
+                std::string message = log[index];
+                std::size_t maximum = static_cast<std::size_t>((_viewportWidth - 48) / 7.0);
+                if (message.size() > maximum)
+                {
+                    message = message.substr(0, maximum - 3) + "...";
+                }
+
+                text(24, bottom + 30 + row * 22, message,
+                    row == 0 ? colors::LightGray : colors::Muted, 12);
             }
 
-            text(24, bottom + 32, message, colors::LightGray, 12);
+            if (maximumOffset > 0)
+            {
+                text(_viewportWidth - 64, bottom + 12,
+                    std::to_string(_view._logOffset + 1) + "/" + std::to_string(static_cast<int>(maximumOffset + 1)),
+                    colors::Muted, 9);
+            }
         }
 
         if (!_view._market && !_view._casino && !_view._help && _view._confirmation == 0)
         {
-            text(24, bottom + 65, "W thrust   A/D turn   S brake   X boost   SPACE/J fire", colors::Muted, 11);
+            text(24, bottom + 76, "W thrust   A/D turn   S brake   X boost   SPACE/J fire", colors::Muted, 11);
         }
 
         // Prikazujemo trenutno stanje oruzja bez ponavljanja komandi tastature
@@ -625,6 +646,8 @@ namespace space
         }
     }
     void Scene::drawStats(const World& world)
+<<<<<<< HEAD
+=======
     {
         rectangle(0, HeaderHeight, _viewportWidth, _view._height - HeaderHeight - FooterHeight, colors::DarkPanel);
         double x = 35;
@@ -657,8 +680,9 @@ namespace space
     }
 
     void Scene::drawStatistics(const World& world)
+>>>>>>> 6f5bb4bed52aee3d941e62d767bf401cc9f8b632
     {
-        const auto& statistics = world.statistics();
+        const auto& stats = world.stats();
         const double panelWidth = std::min(620.0, _viewportWidth - 80.0);
         const double panelHeight = 430.0;
         const double x = (_viewportWidth - panelWidth) * 0.5;
@@ -674,11 +698,11 @@ namespace space
         rectangle(0, HeaderHeight, _viewportWidth, _view._height - HeaderHeight - FooterHeight, colors::DarkPanel);
         rectangle(x, y, panelWidth, panelHeight, colors::Panel);
         rectangle(x, y, panelWidth, 3.0, colors::Gold);
-        text(x + 28.0, y + 34.0, "VOYAGE STATISTICS", colors::Gold, 22);
+        text(x + 28.0, y + 34.0, "VOYAGE STATS", colors::Gold, 22);
         button(_viewportWidth - 133.0, y + 22.0, 72.0, "Close", ClosePanel);
 
-        const double accuracy = statistics._projectilesFired > 0
-            ? 100.0 * statistics._projectilesHit / statistics._projectilesFired
+        const double accuracy = stats._projectilesFired > 0
+            ? 100.0 * stats._projectilesHit / stats._projectilesFired
             : 0.0;
         const double left = x + 34.0;
         const double valueX = x + panelWidth - 190.0;
@@ -696,12 +720,12 @@ namespace space
         };
         const std::string values[] =
         {
-            decimal(statistics._distanceTravelled) + " u",
-            decimal(statistics._fuelConsumed),
-            std::to_string(statistics._projectilesFired),
+            decimal(stats._distanceTravelled) + " u",
+            decimal(stats._fuelConsumed),
+            std::to_string(stats._projectilesFired),
             decimal(accuracy) + "%",
-            std::to_string(statistics._shipsDestroyed),
-            std::to_string(statistics._tradeEarnings) + " cr"
+            std::to_string(stats._shipsDestroyed),
+            std::to_string(stats._tradeEarnings) + " cr"
         };
 
         for (int i = 0; i < 6; ++i)

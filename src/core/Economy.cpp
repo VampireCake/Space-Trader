@@ -189,7 +189,7 @@ void World::trade(int good, int quantity, bool buy)
 
         const int proceeds = sellPrice(good) * quantity;
         _credits = std::min(config::MaximumCredits, _credits + proceeds);
-        _statistics._tradeEarnings = std::min(config::MaximumCredits, _statistics._tradeEarnings + proceeds);
+        _stats._tradeEarnings = std::min(config::MaximumCredits, _stats._tradeEarnings + proceeds);
         _cargo[good] -= quantity;
         market._stock[good] = std::min(10000, market._stock[good] + quantity);
     }

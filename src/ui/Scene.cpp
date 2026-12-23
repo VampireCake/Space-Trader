@@ -410,9 +410,9 @@ namespace space
         {
             _buttons.clear();
             _sliders.clear();
-            if (state._statistics)
+            if (state._stats)
             {
-                drawStatistics(world);
+                drawStats(world);
             }
             else
             {

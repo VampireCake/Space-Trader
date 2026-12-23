@@ -121,7 +121,6 @@ namespace space
         SimulationSpeed1,
         SimulationSpeed2,
         SimulationSpeed4,
-        Statistics,
         SortMarketByName,
         SortMarketByPrice,
         SortMarketByQuantity,
@@ -163,7 +162,8 @@ namespace space
         bool _market = false;
         bool _casino = false;
         bool _help = false;
-        bool _statistics = false;
+        bool _stats = false;
+        int _logOffset = 0;
         int _simulationSpeed = 1;
         int _confirmation = 0;
         int _tradeQuantity = 5;
@@ -238,7 +238,7 @@ namespace space
         void drawShipInfo(const World& wolrd); /*dodala jasmina*/
         void drawMarket(const World& world);
         void drawHelp();
-        void drawStatistics(const World& world);
+        void drawStats(const World& world);
         void drawConfirmation();
         void setTooltip(Vec2 position, std::vector<std::string> lines);             //dodao vedo ovo
         void drawTooltip();

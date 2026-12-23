@@ -168,7 +168,7 @@ struct Input
     bool _spreadFire = false;//Din
 };
 
-struct Statistics
+struct GameStats
 {
     double _distanceTravelled = 0.0;
     double _fuelConsumed = 0.0;
@@ -225,7 +225,7 @@ public:
     const std::deque<PriceSample>& priceHistory(int port, int good) const; // dodatak Merjem
     const PickupSystem& pickups() const { return _pickups; }  //DODATAK BUZA
     int credits() const;
-    const Statistics& statistics() const;
+    const GameStats& stats() const;
     int dockedPort() const;
     bool isDockedAtCasino() const;
     int tradingPartner() const;
@@ -296,7 +296,7 @@ private:
     int _partner = -1;
     int _reputation = 0;
     int _kills = 0;
-    Statistics _statistics;
+    GameStats _stats;
     bool _autopilot = false;
     bool _asteroidsActive = true;
     Vec2 _course;

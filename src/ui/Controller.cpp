@@ -306,6 +306,19 @@ namespace space
         _view._mouse = position;
     }
 
+    void Controller::scrollLog(int direction)
+    {
+        const std::size_t logSize = _world.log().size();
+        if (logSize == 0)
+        {
+            _view._logOffset = 0;
+            return;
+        }
+
+        const int maximumOffset = static_cast<int>(logSize > 2 ? logSize - 2 : 0);
+        _view._logOffset = std::clamp(_view._logOffset + direction, 0, maximumOffset);
+    }
+
     void Controller::beginMapDrag(Vec2 position)
     {
         _view._mouse = position;
@@ -549,15 +562,12 @@ namespace space
             _view._paused = !_view._paused;
             if (!_view._paused)
             {
-                _view._statistics = false;
+                _view._stats = false;
             }
             break;
         case Resume:
             _view._paused = false;
-            _view._statistics = false;
-            break;
-        case Statistics:
-            _view._statistics = true;
+            _view._stats = false;
             break;
         case SimulationSpeed1:
             _view._simulationSpeed = 1;
@@ -799,9 +809,9 @@ namespace space
             setZoomLevel(zoomLevel() - 1);
             break;
         case ClosePanel:
-            if (_view._statistics)
+            if (_view._stats)
             {
-                _view._statistics = false;
+                _view._stats = false;
                 break;
             }
             if (_view._paused)
