@@ -195,6 +195,12 @@ public:
     int tradingPartner() const;
     int reputation() const;
     int kills() const;
+    double distanceTraveled() const;
+    double fuelUsed() const;
+    int shotsFired() const;
+    int shotsHit() const;
+    int shipsDestroyed() const;
+    int tradeProfit() const;
     int cargoUsed() const;
     int cargoCapacity() const;
     int level(int type) const;
@@ -254,6 +260,12 @@ private:
     Vec2 _course;
     int _courseBody = -1;
     bool _won = false;
+    double _distanceTraveled = 0.0;
+    double _fuelUsed = 0.0;
+    int _shotsFired = 0;
+    int _shotsHit = 0;
+    int _shipsDestroyed = 0;
+    int _tradeProfit = 0;
 
     std::uint32_t random();
     double randomUnit();

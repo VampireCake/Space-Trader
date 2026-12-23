@@ -106,6 +106,7 @@ void World::trade(int good, int quantity, bool buy)
         }
 
         _credits -= cost;
+        _tradeProfit -= cost;
         _cargo[good] += quantity;
         market._stock[good] -= quantity;
     }
@@ -118,7 +119,9 @@ void World::trade(int good, int quantity, bool buy)
             return;
         }
 
-        _credits = std::min(config::MaximumCredits, _credits + sellPrice(good) * quantity);
+        int earned = sellPrice(good) * quantity;
+        _credits = std::min(config::MaximumCredits, _credits + earned);
+        _tradeProfit += earned;
         _cargo[good] -= quantity;
         market._stock[good] = std::min(10000, market._stock[good] + quantity);
     }

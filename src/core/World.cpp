@@ -97,6 +97,12 @@ void World::reset(std::uint32_t seed)
     _partner = -1;
     _reputation = 0;
     _kills = 0;
+    _distanceTraveled = 0.0;
+    _fuelUsed = 0.0;
+    _shotsFired = 0;
+    _shotsHit = 0;
+    _shipsDestroyed = 0;
+    _tradeProfit = 0;
     _autopilot = false;
     _courseBody = -1;
     _won = false;
@@ -662,6 +668,7 @@ void World::updatePlayer(double delta, const Input& input)
 
         return;
     }
+    double fuelAtStart = _fuel;
 
 
     // ------------------------------------------------------------
@@ -889,6 +896,7 @@ void World::updatePlayer(double delta, const Input& input)
         _player._velocity = _player._velocity * velocityMultiplier;
     }
 
+    _fuelUsed += fuelAtStart - _fuel;
 
     // ------------------------------------------------------------
     // 6. Ogranicavanje maksimalne brzine
@@ -908,7 +916,7 @@ void World::updatePlayer(double delta, const Input& input)
     // ------------------------------------------------------------
     // 7. Azuriranje pozicije i obrada sudara
     // ------------------------------------------------------------
-
+    _distanceTraveled += _player._velocity.length() * delta;
     _player._position += _player._velocity * delta;
 
     collide(_player, delta);
@@ -1052,6 +1060,10 @@ void World::fire(Ship& ship)
     shot._damage = ship._id == 0 ? config::PlayerDamage + config::DamageUpgrade * _levels[1] : config::NpcDamage;
 
     _shots.push_back(shot);
+    if (ship._id == 0)
+    {
+        ++_shotsFired;
+    }
     ship._cooldown = ship._id == 0 ? config::PlayerFireCooldown : config::NpcFireCooldown;
 }
 
@@ -1101,6 +1113,7 @@ void World::destroy(Ship& ship)
     _salvage.push_back({ship._position, static_cast<int>(random() % GoodsCount), 3 + static_cast<int>(random() % 6), config::DroppedSalvageLifetime});
     if (ship._lastAttacker == 0)
     {
+        ++_shipsDestroyed;
         if (ship._faction == Faction::Pirate)
         {
             _credits += config::PirateBounty;
@@ -1178,6 +1191,10 @@ void World::updateCombat(double delta)
 
             if (intersects(ship._position, 13.0))
             {
+                if (shot._owner == 0 && ship._id != 0)
+                {
+                    ++_shotsHit;
+                }
                 hit(ship, shot._damage, shot._owner);
                 shot._life = 0.0;
             }
@@ -1519,6 +1536,35 @@ int World::reputation() const
 int World::kills() const
 {
     return _kills;
+}
+double World::distanceTraveled() const
+{
+    return _distanceTraveled;
+}
+
+double World::fuelUsed() const
+{
+    return _fuelUsed;
+}
+
+int World::shotsFired() const
+{
+    return _shotsFired;
+}
+
+int World::shotsHit() const
+{
+    return _shotsHit;
+}
+
+int World::shipsDestroyed() const
+{
+    return _shipsDestroyed;
+}
+
+int World::tradeProfit() const
+{
+    return _tradeProfit;
 }
 
 int World::cargoUsed() const
