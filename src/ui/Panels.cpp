@@ -646,6 +646,41 @@ namespace space
         }
     }
     void Scene::drawStats(const World& world)
+<<<<<<< HEAD
+=======
+    {
+        rectangle(0, HeaderHeight, _viewportWidth, _view._height - HeaderHeight - FooterHeight, colors::DarkPanel);
+        double x = 35;
+        double y = HeaderHeight + (_view._height - HeaderHeight - FooterHeight - 400.0) / 2;
+        rectangle(x, y, _viewportWidth - 70, 400, colors::Panel);
+        rectangle(x, y, 3, 400, colors::Green);
+        text(x + 26, y + 22, "Statistics", colors::Text, 24);
+        button(_viewportWidth - 133, y + 22, 72, "Close", ClosePanel);
+
+        double accuracy = world.shotsFired() > 0 ? 100.0 * world.shotsHit() / world.shotsFired() : 0.0;
+
+        const std::string labels[] = { "DISTANCE TRAVELED", "FUEL USED", "SHOTS FIRED", "ACCURACY", "SHIPS DESTROYED", "TRADE PROFIT" };
+        const std::string values[] =
+        {
+            integer(world.distanceTraveled()) + " u",
+            integer(world.fuelUsed()),
+            std::to_string(world.shotsFired()),
+            integer(accuracy) + "%",
+            std::to_string(world.shipsDestroyed()),
+            std::to_string(world.tradeProfit()) + " cr"
+        };
+
+        for (int i = 0; i < 6; ++i)
+        {
+            double row = y + 90 + i * 45;
+            rectangle(x + 16, row - 8, _viewportWidth - 102, 38, i % 2 == 0 ? colors::Button : colors::Panel);
+            text(x + 30, row, labels[i], colors::Muted, 13);
+            text(x + 420, row, values[i], colors::Gold, 16);
+        }
+    }
+
+    void Scene::drawStatistics(const World& world)
+>>>>>>> 6f5bb4bed52aee3d941e62d767bf401cc9f8b632
     {
         const auto& stats = world.stats();
         const double panelWidth = std::min(620.0, _viewportWidth - 80.0);
