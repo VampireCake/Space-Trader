@@ -99,8 +99,18 @@ namespace space
             }
 
             stream << '\n';
+        } //DODATAK MERJEM
+        for (const auto& market : _markets)
+        {
+            for (const auto& history : market._priceHistory)
+            {
+                stream << history.size() << '\n';
+                for (const auto& sample : history)
+                {
+                    stream << sample._time << ' ' << sample._price << '\n';
+                }
+            }
         }
-
         stream << _ships.size() << '\n';
         for (const auto& ship : _ships)
         {
@@ -231,7 +241,7 @@ namespace space
         {
             return false;
         }
-
+        // Ucitavanje podrzava stare saveove i verziju 7 sa historijom.
         for (auto& market : _markets)
         {
             for (int i = 0; i < GoodsCount; ++i)
@@ -243,7 +253,47 @@ namespace space
                 }
             }
         }
+        // dodatak [HISTORIJA CIJENA] Verzije 5/6 dobijaju pocetni uzorak; verzija 7 ucitava historiju.
+        if (version >= 7)
+        {
+            for (auto& market : _markets)
+            {
+                for (auto& history : market._priceHistory)
+                {
+                    std::size_t historyCount = 0;
+                    stream >> historyCount;
+                    if (!stream || historyCount == 0 || historyCount > config::PriceHistoryCapacity)
+                    {
+                        return false;
+                    }
 
+                    double previousTime = -1.0;
+                    for (std::size_t i = 0; i < historyCount; ++i)
+                    {
+                        PriceSample sample;
+                        stream >> sample._time >> sample._price;
+                        if (!stream || !bounded(sample._time, 0.0, _time) || sample._time <= previousTime || sample._price < 1 || sample._price > 1500)
+                        {
+                            return false;
+                        }
+
+                        previousTime = sample._time;
+                        history.push_back(sample);
+                    }
+                }
+            }
+        }
+        else
+        {
+            for (int port = 0; port < PortCount; ++port)
+            {
+                for (int good = 0; good < GoodsCount; ++good)
+                {
+                    recordMarketPrice(port, good);
+                }
+            }
+        }
+        _priceHistoryClock = 0.0;
         std::size_t count = 0;
         stream >> count;
         if (!stream || count != config::NpcCount)
