@@ -115,6 +115,7 @@ namespace space
         headerButton(65, "Save", Save);
         headerButton(65, "Load", Load);
         headerButton(65, "Help", Help, _view._help);
+        headerButton(60, "T  Stats", Stats, _view._stats);
         text(_view._width - 270, 18, integer(world.credits()) + " cr", colors::Gold, 22);
         text(_view._width - 270, 46, "GOAL:  " + std::to_string(config::VictoryCredits), colors::Muted, 10);
 
@@ -251,20 +252,41 @@ namespace space
         text(24, bottom + 12, "FLIGHT RECORDER", colors::Green, 10);
         if (!world.log().empty())
         {
-            // Skracujemo poruku prema raspolozivoj sirini koristeci pribliznu sirinu znaka
-            std::string message = world.log().front();
-            std::size_t maximum = static_cast<std::size_t>((_viewportWidth - 48) / 7.0);
-            if (message.size() > maximum)
+            const auto& log = world.log();
+            const std::size_t visibleRows = 2;
+            const std::size_t maximumOffset = log.size() > visibleRows ? log.size() - visibleRows : 0;
+            _view._logOffset = std::clamp(_view._logOffset, 0, static_cast<int>(maximumOffset));
+
+            for (std::size_t row = 0; row < visibleRows; ++row)
             {
-                message = message.substr(0, maximum - 3) + "...";
+                const std::size_t index = static_cast<std::size_t>(_view._logOffset) + row;
+                if (index >= log.size())
+                {
+                    break;
+                }
+
+                std::string message = log[index];
+                std::size_t maximum = static_cast<std::size_t>((_viewportWidth - 48) / 7.0);
+                if (message.size() > maximum)
+                {
+                    message = message.substr(0, maximum - 3) + "...";
+                }
+
+                text(24, bottom + 30 + row * 22, message,
+                    row == 0 ? colors::LightGray : colors::Muted, 12);
             }
 
-            text(24, bottom + 32, message, colors::LightGray, 12);
+            if (maximumOffset > 0)
+            {
+                text(_viewportWidth - 64, bottom + 12,
+                    std::to_string(_view._logOffset + 1) + "/" + std::to_string(static_cast<int>(maximumOffset + 1)),
+                    colors::Muted, 9);
+            }
         }
 
         if (!_view._market && !_view._casino && !_view._help && _view._confirmation == 0)
         {
-            text(24, bottom + 65, "W thrust   A/D turn   S brake   X boost   SPACE/J fire", colors::Muted, 11);
+            text(24, bottom + 76, "W thrust   A/D turn   S brake   X boost   SPACE/J fire", colors::Muted, 11);
         }
 
         // Prikazujemo trenutno stanje oruzja bez ponavljanja komandi tastature
@@ -471,7 +493,98 @@ namespace space
 
         text(x + 24, y + 508, world.dockedPort() >= 0 ? "Bonded delivery cargo is reserved." : "Space stays LIVE during merchant trades. P pauses before opening this panel.", colors::Muted, 11);
         text(x + 24, y + 529, "Tip: Mars exports ore; Europa medicine; Kepler food and electronics.", colors::Green, 11);
+
+    // [HISTORIJA CIJENA] Linijski graf cijena svih roba na trenutnom trzistu. - dodatak Merjem
+    int chartPort = world.dockedPort() >= 0 ? world.dockedPort() : world.nearestPort();
+    const std::uint32_t chartColors[] = { colors::Cyan, colors::Gold, colors::Green, colors::Orange, colors::Violet };
+    text(x + 24, y + 440, "PRICE HISTORY - credits per unit", colors::Muted, 10);
+
+    double legendWidth = (width - 48) / GoodsCount;
+    for (int good = 0; good < GoodsCount; ++good)
+    {
+        double legendX = x + 24 + good * legendWidth;
+        line({ legendX, y + 458 }, { legendX + 16, y + 458 }, chartColors[good], 2.0);
+        text(legendX + 21, y + 452, World::goodName(good), chartColors[good], 9);
     }
+
+    double plotLeft = x + 70;
+    double plotRight = x + width - 24;
+    double plotTop = y + 469;
+    double plotBottom = y + PanelHeight - 20;
+    double plotWidth = plotRight - plotLeft;
+    double plotHeight = plotBottom - plotTop;
+    rectangle(plotLeft, plotTop, plotWidth, plotHeight, colors::DarkPanel);
+
+    double historyStart = world.time();
+    int minimumPrice = std::numeric_limits<int>::max();
+    int maximumPrice = 0;
+    bool hasSamples = false;
+    for (int good = 0; good < GoodsCount; ++good)
+    {
+        const auto& history = world.priceHistory(chartPort, good);
+        if (!history.empty())
+        {
+            historyStart = std::min(historyStart, history.front()._time);
+            for (const auto& sample : history)
+            {
+                minimumPrice = std::min(minimumPrice, sample._price);
+                maximumPrice = std::max(maximumPrice, sample._price);
+                hasSamples = true;
+            }
+        }
+    }
+
+    double historyEnd = world.time();
+    if (historyEnd <= historyStart)
+    {
+        historyStart = std::max(0.0, historyEnd - config::PriceHistoryInterval);
+    }
+    if (maximumPrice <= minimumPrice)
+    {
+        minimumPrice = std::max(0, minimumPrice - 1);
+        maximumPrice += 1;
+    }
+    double priceRange = static_cast<double>(maximumPrice - minimumPrice);
+
+    for (int grid = 0; grid <= 3; ++grid)
+    {
+        double fraction = grid / 3.0;
+        double gridY = plotBottom - fraction * plotHeight;
+        line({ plotLeft, gridY }, { plotRight, gridY }, colors::Orbit, 0.6);
+        int labelPrice = minimumPrice + static_cast<int>(priceRange * fraction);
+        text(x + 24, gridY - 5, std::to_string(labelPrice), colors::Muted, 9);
+    }
+    text(plotLeft, plotBottom + 2, "-" + std::to_string(static_cast<int>(historyEnd - historyStart)) + "s", colors::Muted, 8);
+    text(plotRight - 28, plotBottom + 2, "now", colors::Muted, 8);
+
+    if (hasSamples)
+    {
+        double timeRange = std::max(config::PriceHistoryInterval, historyEnd - historyStart);
+        for (int good = 0; good < GoodsCount; ++good)
+        {
+            const auto& history = world.priceHistory(chartPort, good);
+            Vec2 previous;
+            bool hasPrevious = false;
+            for (const auto& sample : history)
+            {
+                double timeFraction = std::clamp((sample._time - historyStart) / timeRange, 0.0, 1.0);
+                double priceFraction = (sample._price - minimumPrice) / priceRange;
+                Vec2 point{ plotLeft + timeFraction * plotWidth, plotBottom - priceFraction * plotHeight };
+                if (hasPrevious)
+                {
+                    line(previous, point, chartColors[good], 2.0);
+                }
+                else
+                {
+                    circle(point, 2.5, chartColors[good]);
+                }
+                previous = point;
+                hasPrevious = true;
+            }
+        }
+    }
+    }
+
 
 
     void Scene::drawHelp()
@@ -532,10 +645,9 @@ namespace space
 
         }
     }
-
-    void Scene::drawStatistics(const World& world)
+    void Scene::drawStats(const World& world)
     {
-        const auto& statistics = world.statistics();
+        const auto& stats = world.stats();
         const double panelWidth = std::min(620.0, _viewportWidth - 80.0);
         const double panelHeight = 430.0;
         const double x = (_viewportWidth - panelWidth) * 0.5;
@@ -551,11 +663,11 @@ namespace space
         rectangle(0, HeaderHeight, _viewportWidth, _view._height - HeaderHeight - FooterHeight, colors::DarkPanel);
         rectangle(x, y, panelWidth, panelHeight, colors::Panel);
         rectangle(x, y, panelWidth, 3.0, colors::Gold);
-        text(x + 28.0, y + 34.0, "VOYAGE STATISTICS", colors::Gold, 22);
+        text(x + 28.0, y + 34.0, "VOYAGE STATS", colors::Gold, 22);
         button(_viewportWidth - 133.0, y + 22.0, 72.0, "Close", ClosePanel);
 
-        const double accuracy = statistics._projectilesFired > 0
-            ? 100.0 * statistics._projectilesHit / statistics._projectilesFired
+        const double accuracy = stats._projectilesFired > 0
+            ? 100.0 * stats._projectilesHit / stats._projectilesFired
             : 0.0;
         const double left = x + 34.0;
         const double valueX = x + panelWidth - 190.0;
@@ -573,12 +685,12 @@ namespace space
         };
         const std::string values[] =
         {
-            decimal(statistics._distanceTravelled) + " u",
-            decimal(statistics._fuelConsumed),
-            std::to_string(statistics._projectilesFired),
+            decimal(stats._distanceTravelled) + " u",
+            decimal(stats._fuelConsumed),
+            std::to_string(stats._projectilesFired),
             decimal(accuracy) + "%",
-            std::to_string(statistics._shipsDestroyed),
-            std::to_string(statistics._tradeEarnings) + " cr"
+            std::to_string(stats._shipsDestroyed),
+            std::to_string(stats._tradeEarnings) + " cr"
         };
 
         for (int i = 0; i < 6; ++i)

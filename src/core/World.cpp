@@ -116,7 +116,7 @@ void World::reset(std::uint32_t seed)
     _partner = -1;
     _reputation = 0;
     _kills = 0;
-    _statistics = {};
+    _stats = {};
     _autopilot = false;
     _courseBody = -1;
     _won = false;
@@ -162,13 +162,15 @@ void World::resetSecond(std::uint32_t seed)
     _time = 0.0;
     _fuel = config::MaximumFuel;
     _marketClock = 0.0;
+    // MERJEM [HISTORIJA CIJENA] Reset uzorkovanja za novu igru.
+    _priceHistoryClock = 0.0;
     _grace = config::StartingGrace;
     _credits = config::StartingCredits;
     _dockedPort = 0;
     _partner = -1;
     _reputation = 0;
     _kills = 0;
-    _statistics = {};
+    _stats = {};
     _autopilot = false;
     _courseBody = -1;
     _won = false;
@@ -892,6 +894,7 @@ void World::updatePlayer(double delta, const Input& input)
 
         return;
     }
+    double fuelAtStart = _fuel;
 
 
     // ------------------------------------------------------------
@@ -1013,6 +1016,9 @@ void World::updatePlayer(double delta, const Input& input)
 
             target = radialOffset + tangentOffset;
         }
+        // MERJEM Izbjegavamo planete i asteroide istom logikom kao NPC brodovi
+       // [POBOLJSANI AUTOPILOT] Izbjegava planete i asteroide istom logikom kao NPC brodovi.
+        target = clearCourse(_player, target);
 
         // --------------------------------------------------------
         // Kretanje prema odredistu
@@ -1031,7 +1037,7 @@ void World::updatePlayer(double delta, const Input& input)
 
         const double consumed = std::min(_fuel, delta * config::FuelConsumption);
         _fuel -= consumed;
-        _statistics._fuelConsumed = std::min(1.0e12, _statistics._fuelConsumed + consumed);
+        _stats._fuelConsumed = std::min(1.0e12, _stats._fuelConsumed + consumed);
 
         // Ako je odrediste fiksna tacka i brod je dovoljno blizu, prekidamo rad autopilota
         // Ako pratimo nebesko tijelo, autopilot ostaje aktivan
@@ -1101,7 +1107,7 @@ void World::updatePlayer(double delta, const Input& input)
 
             const double consumed = std::min(_fuel, delta * fuelConsumption);
             _fuel -= consumed;
-            _statistics._fuelConsumed = std::min(1.0e12, _statistics._fuelConsumed + consumed);
+            _stats._fuelConsumed = std::min(1.0e12, _stats._fuelConsumed + consumed);
 
             _player._thrusting = true;
         }
@@ -1123,6 +1129,7 @@ void World::updatePlayer(double delta, const Input& input)
         _player._velocity = _player._velocity * velocityMultiplier;
     }
 
+    _fuelUsed += fuelAtStart - _fuel;
 
     // ------------------------------------------------------------
     // 6. Ogranicavanje maksimalne brzine
@@ -1142,11 +1149,11 @@ void World::updatePlayer(double delta, const Input& input)
     // ------------------------------------------------------------
     // 7. Azuriranje pozicije i obrada sudara
     // ------------------------------------------------------------
-
+    _distanceTraveled += _player._velocity.length() * delta;
     _player._position += _player._velocity * delta;
 
     collide(_player, delta);
-    _statistics._distanceTravelled = std::min(1.0e12, _statistics._distanceTravelled + distance(startingPosition, _player._position));
+    _stats._distanceTravelled = std::min(1.0e12, _stats._distanceTravelled + distance(startingPosition, _player._position));
 
 
     // ------------------------------------------------------------
@@ -1295,7 +1302,7 @@ void World::fire(Ship& ship)
     _shots.push_back(shot);
     if (ship._id == 0)
     {
-        _statistics._projectilesFired = std::min(10000000, _statistics._projectilesFired + 1);
+        _stats._projectilesFired = std::min(10000000, _stats._projectilesFired + 1);
     }
     ship._cooldown = ship._id == 0 ? config::PlayerFireCooldown : config::NpcFireCooldown;
 }
@@ -1322,7 +1329,7 @@ void World::spreadFire(Ship& ship)//Din
         _shots.push_back(shot);
         if (ship._id == 0)
         {
-            _statistics._projectilesFired = std::min(10000000, _statistics._projectilesFired + 1);
+            _stats._projectilesFired = std::min(10000000, _stats._projectilesFired + 1);
         }
     }
     ship._cooldown = ship._id == 0 ? config::PlayerFireCooldown : config::NpcFireCooldown;
@@ -1348,7 +1355,7 @@ void World::hit(Ship& ship, double damage, int attacker)
 
     if (attacker == 0 && ship._id != 0)
     {
-        _statistics._projectilesHit = std::min(_statistics._projectilesFired, _statistics._projectilesHit + 1);
+        _stats._projectilesHit = std::min(_stats._projectilesFired, _stats._projectilesHit + 1);
     }
 
     if (damage > 2.0)
@@ -1379,7 +1386,7 @@ void World::destroy(Ship& ship)
     _salvage.push_back({ship._position, static_cast<int>(random() % GoodsCount), 3 + static_cast<int>(random() % 6), config::DroppedSalvageLifetime});
     if (ship._lastAttacker == 0)
     {
-        _statistics._shipsDestroyed = std::min(10000000, _statistics._shipsDestroyed + 1);
+        _stats._shipsDestroyed = std::min(10000000, _stats._shipsDestroyed + 1);
         if (ship._faction == Faction::Pirate)
         {
             _credits += config::PirateBounty;
@@ -1457,6 +1464,10 @@ void World::updateCombat(double delta)
 
             if (intersects(ship._position, 13.0))
             {
+                if (shot._owner == 0 && ship._id != 0)
+                {
+                    ++_shotsHit;
+                }
                 hit(ship, shot._damage, shot._owner);
                 shot._life = 0.0;
             }
@@ -1701,7 +1712,7 @@ const Ship* World::findShip(int id) const
 void World::message(const std::string& text)
 {
     _log.push_front(text);
-    while (_log.size() > 6)
+    while (_log.size() > 100)
     {
         _log.pop_back();
     }
@@ -1776,15 +1787,20 @@ const Market& World::market(int port) const
 {
     return _markets.at(static_cast<std::size_t>(port));
 }
-
+// MERJEM [HISTORIJA CIJENA] Historija dostupna Canvas UI grafikonu.
+const std::deque<PriceSample>& World::priceHistory(int port, int good) const
+{
+    return _markets.at(static_cast<std::size_t>(port))
+        ._priceHistory.at(static_cast<std::size_t>(good));
+}
 int World::credits() const
 {
     return _credits;
 }
 
-const Statistics& World::statistics() const
+const GameStats& World::stats() const
 {
-    return _statistics;
+    return _stats;
 }
 
 bool World::adjustCredits(int delta)
@@ -1821,6 +1837,35 @@ int World::reputation() const
 int World::kills() const
 {
     return _kills;
+}
+double World::distanceTraveled() const
+{
+    return _distanceTraveled;
+}
+
+double World::fuelUsed() const
+{
+    return _fuelUsed;
+}
+
+int World::shotsFired() const
+{
+    return _shotsFired;
+}
+
+int World::shotsHit() const
+{
+    return _shotsHit;
+}
+
+int World::shipsDestroyed() const
+{
+    return _shipsDestroyed;
+}
+
+int World::tradeProfit() const
+{
+    return _tradeProfit;
 }
 
 int World::cargoUsed() const

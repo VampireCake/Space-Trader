@@ -77,7 +77,7 @@ namespace space
         stream << std::setprecision(std::numeric_limits<double>::max_digits10);
         stream << "SPACE_TRADER_CANVAS 8\n";
         stream << _random << ' ' << _time << ' ' << _fuel << ' ' << _marketClock << ' ' << _grace << ' ' << _credits << ' ' << _dockedPort << ' ' << _partner << ' ' << _reputation << ' ' << _kills << ' ' << _won << '\n';
-        stream << _statistics._distanceTravelled << ' ' << _statistics._fuelConsumed << ' ' << _statistics._projectilesFired << ' ' << _statistics._projectilesHit << ' ' << _statistics._shipsDestroyed << ' ' << _statistics._tradeEarnings << '\n';
+        stream << _stats._distanceTravelled << ' ' << _stats._fuelConsumed << ' ' << _stats._projectilesFired << ' ' << _stats._projectilesHit << ' ' << _stats._shipsDestroyed << ' ' << _stats._tradeEarnings << '\n';
         stream << _autopilot << ' ' << _course._x << ' ' << _course._y << ' ' << _courseBody << '\n';
         writeShip(stream, _player);
 
@@ -100,8 +100,18 @@ namespace space
             }
 
             stream << '\n';
+        } //DODATAK MERJEM
+        for (const auto& market : _markets)
+        {
+            for (const auto& history : market._priceHistory)
+            {
+                stream << history.size() << '\n';
+                for (const auto& sample : history)
+                {
+                    stream << sample._time << ' ' << sample._price << '\n';
+                }
+            }
         }
-
         stream << _ships.size() << '\n';
         for (const auto& ship : _ships)
         {
@@ -188,13 +198,13 @@ namespace space
         }
 
         stream >> _random >> _time >> _fuel >> _marketClock >> _grace >> _credits >> _dockedPort >> _partner >> _reputation >> _kills >> _won;
-        _statistics = {};
+        _stats = {};
         if (version >= 8)
         {
-            stream >> _statistics._distanceTravelled >> _statistics._fuelConsumed >> _statistics._projectilesFired >> _statistics._projectilesHit >> _statistics._shipsDestroyed >> _statistics._tradeEarnings;
+            stream >> _stats._distanceTravelled >> _stats._fuelConsumed >> _stats._projectilesFired >> _stats._projectilesHit >> _stats._shipsDestroyed >> _stats._tradeEarnings;
         }
         stream >> _autopilot >> _course._x >> _course._y >> _courseBody;
-        if (!stream || _random == 0 || !bounded(_time, 0, 1e9) || !bounded(_fuel, 0, config::MaximumFuel) || !bounded(_marketClock, 0, config::MarketRestockInterval) || !bounded(_grace, 0, config::StartingGrace) || !bounded(_statistics._distanceTravelled, 0, 1e12) || !bounded(_statistics._fuelConsumed, 0, 1e12) || _statistics._projectilesFired < 0 || _statistics._projectilesHit < 0 || _statistics._projectilesHit > _statistics._projectilesFired || _statistics._shipsDestroyed < 0 || _statistics._tradeEarnings < 0 || _statistics._tradeEarnings > config::MaximumCredits || _credits < 0 || _credits > config::MaximumCredits || _dockedPort < -1 || _dockedPort >= PortCount || _partner < -1 || _partner > config::NpcCount || _reputation < -100 || _reputation > 100 || _kills < 0 || _kills > 10000000 || !validVector(_course, 7000) || _courseBody < -1 || _courseBody >= static_cast<int>(_bodies.size()))
+        if (!stream || _random == 0 || !bounded(_time, 0, 1e9) || !bounded(_fuel, 0, config::MaximumFuel) || !bounded(_marketClock, 0, config::MarketRestockInterval) || !bounded(_grace, 0, config::StartingGrace) || !bounded(_stats._distanceTravelled, 0, 1e12) || !bounded(_stats._fuelConsumed, 0, 1e12) || _stats._projectilesFired < 0 || _stats._projectilesHit < 0 || _stats._projectilesHit > _stats._projectilesFired || _stats._shipsDestroyed < 0 || _stats._tradeEarnings < 0 || _stats._tradeEarnings > config::MaximumCredits || _credits < 0 || _credits > config::MaximumCredits || _dockedPort < -1 || _dockedPort >= PortCount || _partner < -1 || _partner > config::NpcCount || _reputation < -100 || _reputation > 100 || _kills < 0 || _kills > 10000000 || !validVector(_course, 7000) || _courseBody < -1 || _courseBody >= static_cast<int>(_bodies.size()))
         {
             return false;
         }
@@ -237,7 +247,7 @@ namespace space
         {
             return false;
         }
-
+        // Ucitavanje podrzava stare saveove i verziju 7 sa historijom.
         for (auto& market : _markets)
         {
             for (int i = 0; i < GoodsCount; ++i)
@@ -249,7 +259,47 @@ namespace space
                 }
             }
         }
+        // dodatak [HISTORIJA CIJENA] Verzije 5/6 dobijaju pocetni uzorak; verzija 7 ucitava historiju.
+        if (version >= 7)
+        {
+            for (auto& market : _markets)
+            {
+                for (auto& history : market._priceHistory)
+                {
+                    std::size_t historyCount = 0;
+                    stream >> historyCount;
+                    if (!stream || historyCount == 0 || historyCount > config::PriceHistoryCapacity)
+                    {
+                        return false;
+                    }
 
+                    double previousTime = -1.0;
+                    for (std::size_t i = 0; i < historyCount; ++i)
+                    {
+                        PriceSample sample;
+                        stream >> sample._time >> sample._price;
+                        if (!stream || !bounded(sample._time, 0.0, _time) || sample._time <= previousTime || sample._price < 1 || sample._price > 1500)
+                        {
+                            return false;
+                        }
+
+                        previousTime = sample._time;
+                        history.push_back(sample);
+                    }
+                }
+            }
+        }
+        else
+        {
+            for (int port = 0; port < PortCount; ++port)
+            {
+                for (int good = 0; good < GoodsCount; ++good)
+                {
+                    recordMarketPrice(port, good);
+                }
+            }
+        }
+        _priceHistoryClock = 0.0;
         std::size_t count = 0;
         stream >> count;
         if (!stream || count != config::NpcCount)

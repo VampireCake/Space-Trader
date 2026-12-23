@@ -35,6 +35,7 @@ SpaceCanvas::SpaceCanvas()
     initializeColors();
     enableResizeEvent(true);
     registerForFocusEvents();
+    registerForScrollEvents();
     setFocusable(true);
 
     // Ogranicavamo crtanje na granice Canvasa i trazimo 60 slika u sekundi
@@ -284,6 +285,21 @@ char SpaceCanvas::translateKey(const gui::Key& key) const
 
 bool SpaceCanvas::onKeyPressed(const gui::Key& key)
 {
+    if (key.getType() == gui::Key::Type::Virtual)
+    {
+        switch (key.getVirtual())
+        {
+        case gui::Key::Virtual::PgUp:
+            _controller.scrollLog(-3);
+            return true;
+        case gui::Key::Virtual::PgDown:
+            _controller.scrollLog(3);
+            return true;
+        default:
+            break;
+        }
+    }
+
     char character = translateKey(key);
     if (!character || key.isAltCtrlOrCmdPressed())
     {
@@ -344,5 +360,17 @@ void SpaceCanvas::onCursorMoved(const gui::InputDevice& device)
 void SpaceCanvas::onCursorDragged(const gui::InputDevice& device)
 {
     _controller.updateMapDrag(pointerPosition(device));
+}
+
+bool SpaceCanvas::onScroll(const gui::InputDevice& device)
+{
+    const gui::Point& delta = device.getScrollDelta();
+    if (std::abs(delta.y) < 0.001)
+    {
+        return false;
+    }
+
+    _controller.scrollLog(delta.y > 0.0 ? 1 : -1);
+    return true;
 }
 }

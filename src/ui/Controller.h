@@ -22,6 +22,7 @@ namespace space
         void resize(double width, double height);
         void key(char character, bool pressed);
         void pointer(Vec2 position);
+        void scrollLog(int direction);
         void click(Vec2 position, bool secondary);
         void beginMapDrag(Vec2 position);
         void updateMapDrag(Vec2 position);

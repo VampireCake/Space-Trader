@@ -56,7 +56,7 @@ namespace space
     // Provjeravamo da li su rucne komande leta trenutno dozvoljene
     bool Controller::flightBlocked() const
     {
-        return _view._paused || _view._help || _view._confirmation != 0 || _view._market || _view._casino;
+        return _view._paused || _view._help || _view._confirmation != 0 || _view._market || _view._casino || _view._stats;
     }
 
     // Azuriranje se poziva iz svakog ciklusa iscrtavanja
@@ -69,7 +69,7 @@ namespace space
 
         // Akumuliramo vrijeme i simuliramo jednake korake bez obzira na brzinu crtanja
         // Ogranicenje vremena sprjecava veliki skok nakon zastoja programa
-        if (!_view._paused && !_view._help && _view._confirmation == 0)
+        if (!_view._paused && !_view._help && !_view._stats && _view._confirmation == 0)
         {
             _world.setAsteroidsActive(!_view._map && !_view._market && !_view._casino);
             if (_view._casino)
@@ -217,6 +217,10 @@ namespace space
             }
             return;
         }
+        if (_view._stats && code != 't')
+        {
+            return;
+        }
 
         if ((_view._help || _view._market) && code != 'b' && code != '?' && code != 'p')
         {
@@ -233,6 +237,9 @@ namespace space
             break;
         case 'b':
             action(MarketPanel);
+            break;
+        case 'v': 
+            action(Stats);
             break;
         case 'p':
             action(Pause);
@@ -297,6 +304,19 @@ namespace space
     void Controller::pointer(Vec2 position)
     {
         _view._mouse = position;
+    }
+
+    void Controller::scrollLog(int direction)
+    {
+        const std::size_t logSize = _world.log().size();
+        if (logSize == 0)
+        {
+            _view._logOffset = 0;
+            return;
+        }
+
+        const int maximumOffset = static_cast<int>(logSize > 2 ? logSize - 2 : 0);
+        _view._logOffset = std::clamp(_view._logOffset + direction, 0, maximumOffset);
     }
 
     void Controller::beginMapDrag(Vec2 position)
@@ -409,7 +429,7 @@ namespace space
         }
 
         // Otvoreni paneli i podrucja izvan prostora leta ne primaju komande svijeta
-        if (_view._help || _view._market || _view._confirmation != 0 || !_scene.inViewport(position))
+        if (_view._help || _view._market || _view._stats || _view._confirmation != 0 || !_scene.inViewport(position))
         {
             return;
         }
@@ -542,15 +562,12 @@ namespace space
             _view._paused = !_view._paused;
             if (!_view._paused)
             {
-                _view._statistics = false;
+                _view._stats = false;
             }
             break;
         case Resume:
             _view._paused = false;
-            _view._statistics = false;
-            break;
-        case Statistics:
-            _view._statistics = true;
+            _view._stats = false;
             break;
         case SimulationSpeed1:
             _view._simulationSpeed = 1;
@@ -772,6 +789,15 @@ namespace space
         case Help:
             _view._help = !_view._help;
             break;
+        case Stats:
+            _view._stats = !_view._stats;
+            if (_view._stats)
+            {
+                _view._market = false;
+                _view._help = false;
+            }
+
+            break;
         case ZoomIn:                                        //dodao vedo
             //_view._map = false;
             //_view._zoom = std::min(1.8, _view._zoom * 1.25);
@@ -783,9 +809,9 @@ namespace space
             setZoomLevel(zoomLevel() - 1);
             break;
         case ClosePanel:
-            if (_view._statistics)
+            if (_view._stats)
             {
-                _view._statistics = false;
+                _view._stats = false;
                 break;
             }
             if (_view._paused)

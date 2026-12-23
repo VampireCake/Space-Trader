@@ -14,7 +14,7 @@ Ahmed Bijelonja 17,2,3\
 Mustafa Ceho 20, 5\
 Nikola Janjic  1, 9\
 Emin Buza 18, 19 \
-Tarik Ramic 13 \
+Tarik Ramic 13, 11 \
 Samra Borcak 16,7\
 Jasmina Sarvan zavren 10, radim 27\
 Rejhan Trubljanin, Casino, 15 i 21\

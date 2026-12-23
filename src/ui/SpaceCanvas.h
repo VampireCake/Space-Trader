@@ -31,6 +31,7 @@ namespace space
         void onSecondaryButtonPressed(const gui::InputDevice& device) override;
         void onCursorMoved(const gui::InputDevice& device) override;
         void onCursorDragged(const gui::InputDevice& device) override;
+        bool onScroll(const gui::InputDevice& device) override;
         void onFocusOut() override;
 
     private:
