@@ -214,7 +214,7 @@ namespace space
         }
         else
         {
-            button(x, 566, 124, "F  Approach", Approach, world.autopilot(), world.dockedPort() < 0 && _view._selectedBody >= 0);
+            button(x, 566, 124, "F  Approach", Approach, world.autopilot(), world.dockedPort() < 0 && (_view._selectedBody >= 0 || _view._selectedShip >= 0)); //beli
         }
         button(x + 132, 566, 124, world.dockedPort() >= 0 ? "E  Launch" : "E  Dock", Dock);
         button(x, 604, 124, "H  Hail", Hail, world.tradingPartner() >= 0, world.dockedPort() < 0);
