@@ -71,5 +71,6 @@ namespace space
         void setZoomLevel(int level);
         void setZoomFromSlider(Vec2 position, const SliderHitBox& slider);
 
+        void updateFollow(); //beli
     };
 }

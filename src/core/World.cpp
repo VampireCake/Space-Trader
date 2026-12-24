@@ -772,7 +772,7 @@ void World::step(double delta, const Input& input)
 }
 
 // Postavljanje cilja automatske navigacije
-void World::setCourse(Vec2 position, int body)
+void World::setCourse(Vec2 position, int body , bool info)
 {
     if (!std::isfinite(position._x) || !std::isfinite(position._y) || _dockedPort >= 0 || _player._hull <= 0.0)
     {
@@ -787,7 +787,10 @@ void World::setCourse(Vec2 position, int body)
     _course = position;
     _courseBody = body >= 0 && body < static_cast<int>(_bodies.size()) ? body : -1;
     _autopilot = true;
-    message(_courseBody >= 0 ? "Approach set: " + _bodies[_courseBody]._name + ". E to dock." : "Waypoint set.");
+    if (info) //beli
+    { 
+        message(_courseBody >= 0 ? "Approach set: " + _bodies[_courseBody]._name + ". E to dock." : "Waypoint set.");
+    }
 }
 
 // Iskljucivanje automatske navigacije
@@ -1331,30 +1334,6 @@ void World::spreadFire(Ship& ship)//Din
         {
             _stats._projectilesFired = std::min(10000000, _stats._projectilesFired + 1);
         }
-    }
-    ship._cooldown = ship._id == 0 ? config::PlayerFireCooldown : config::NpcFireCooldown;
-}
-
-void World::spreadFire(Ship& ship)//Din
-{
-    if (ship._cooldown > 0.0 || ship._hull <= 0.0 || _shots.size() >= config::MaxProjectiles)
-    {
-        return;
-    }
-    double spreadAngle = Pi / 12.0; // 15 degrees
-    int numProjectiles = 3;
-    for (int i = 0; i < numProjectiles; ++i)
-    {
-        double angleOffset = spreadAngle * (static_cast<double>(i) / (numProjectiles - 1) - 0.5);
-        Shot shot;
-        shot._position = ship._position + direction(ship._heading + angleOffset) * 20.0;
-        shot._velocity = direction(ship._heading + angleOffset) * config::ProjectileSpeed + ship._velocity;
-        shot._life = config::ProjectileLifetime;
-        shot._owner = ship._id;
-        shot._faction = ship._faction;
-        shot._damage = ship._id == 0 ? config::PlayerDamage + config::DamageUpgrade * _levels[1] : config::NpcDamage;
-        shot._weapon = WeaponType::Spread; // Postavljanje pucnja na tip Spread
-        _shots.push_back(shot);
     }
     ship._cooldown = ship._id == 0 ? config::PlayerFireCooldown : config::NpcFireCooldown;
 }

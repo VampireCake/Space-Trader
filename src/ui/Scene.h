@@ -167,6 +167,7 @@ namespace space
         int _simulationSpeed = 1;
         int _confirmation = 0;
         int _tradeQuantity = 5;
+		int _followShip = -1; //beli
         MarketSortBy _marketSortBy = MarketSortBy::Name;
         bool _marketSortAscending = true;
         int _selectedBody = 3;
@@ -239,6 +240,7 @@ namespace space
         void drawMarket(const World& world);
         void drawHelp();
         void drawStats(const World& world);
+        void drawStatistics(const World& world);
         void drawConfirmation();
         void setTooltip(Vec2 position, std::vector<std::string> lines);             //dodao vedo ovo
         void drawTooltip();
