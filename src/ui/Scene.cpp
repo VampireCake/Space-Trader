@@ -356,8 +356,8 @@ namespace space
         _buttons.clear();
         _view = state;
         
-		_playerPosition = world.player()._position;
-		_shieldMaxium = world.player()._shield;
+		_playerPosition = world.player()._position; //beli
+		_shieldMaxium = world.shieldMaximum(); //beli
 
         // Od ukupne sirine oduzimamo desni panel i racunamo centar prostora leta
         _viewportWidth = state._width - SidebarWidth;
@@ -658,7 +658,81 @@ namespace space
             }
         }
 
+        bool hasTarget = false; //beli
+        Vec2 targetPosition; //beli
+        std::string targetLabel; //beli
+        std::uint32_t targetColor = colors::Green; //beli
 
+        if (_view._selectedBody >= 0 && _view._selectedBody < static_cast<int>(world.bodies().size()))//beli
+        {
+            const auto& selected = world.bodies()[_view._selectedBody];
+            targetPosition = selected._position;
+            targetLabel = selected._name + "  " + std::to_string(static_cast<int>(distance(selected._position, world.player()._position))) + " u";
+            hasTarget = true;
+        }
+        else if (_view._selectedShip >= 0)//beli
+        {
+            for (const auto& ship : world.ships())//beli
+            {
+                if (ship._id == _view._selectedShip && ship._hull > 0.0)
+                {
+                    targetPosition = ship._position;
+                    targetLabel = std::string(World::factionName(ship._faction)) + "  " + std::to_string(static_cast<int>(distance(ship._position, world.player()._position))) + " u";
+                    targetColor = factionColor(ship._faction);
+                    hasTarget = true;
+                    break;
+                }
+            }
+        }
+
+        if (hasTarget) //beli
+        {
+            Vec2 point = worldToScreen(targetPosition); //beli
+            if (!inViewport(point)) //beli
+            {
+                constexpr double HorizontalMargin = 34.0;
+                constexpr double VerticalMargin = 30.0;
+
+                constexpr double ArrowFrontLength = 9.0;
+                constexpr double ArrowBackLength = 7.0;
+                constexpr double ArrowHalfWidth = 5.0;
+
+                Vec2 offset = point - _origin;
+
+                double horizontalLimit = _viewportWidth * 0.5 - HorizontalMargin;
+
+                double viewportHeight = _view._height - FlightTop - FooterHeight;
+                double verticalLimit = viewportHeight * 0.5 - VerticalMargin;
+
+                double horizontalScale = horizontalLimit / std::max(1.0, std::abs(offset._x));
+                double verticalScale = verticalLimit / std::max(1.0, std::abs(offset._y));
+
+                double scale = std::min(horizontalScale, verticalScale);
+
+                point = _origin + offset * scale;
+
+                Vec2 forwardDirection = offset.unit();
+
+                Vec2 sideDirection
+                {
+                    -forwardDirection._y,
+                     forwardDirection._x
+                };
+
+                Vec2 arrowTip = point + forwardDirection * ArrowFrontLength;
+                Vec2 arrowBase = point - forwardDirection * ArrowBackLength;
+
+                Vec2 arrowLeft = arrowBase + sideDirection * ArrowHalfWidth;
+                Vec2 arrowRight = arrowBase - sideDirection * ArrowHalfWidth;
+
+                polygon({ arrowTip, arrowLeft, arrowRight }, targetColor);
+
+                double textX = std::clamp(point._x - 35.0, 12.0, _viewportWidth - 150.0);
+                double textY = point._y + 16.0;
+
+                text(textX, textY, targetLabel, targetColor, 11);
+            }
+        }
     }
 
     //zad 1
@@ -1271,7 +1345,7 @@ namespace space
         // 10. Oznaka odabranog broda
         // ------------------------------------------------------------
 
-        else if (ship._id == _view._selectedShip)
+        if (ship._id == _view._selectedShip)
         {
             // Krug oko odabranog broda
             corners(point, size + 7.0, color);
@@ -1280,7 +1354,7 @@ namespace space
             std::string label = ship._name + " " + std::to_string(int(distance(ship._position, _playerPosition))) + " u";
             text(point._x + size + 10.0, point._y - 18.0, label, color, 12);
         }
-        if (!_view._map) {
+        if (!_view._map) { //beli
             // Pozicija i dimenzije indikatora ostecenja broda
             constexpr double BarWidth = 44.0;
             constexpr double BarHeight = 3.0;

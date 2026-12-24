@@ -87,6 +87,10 @@ namespace space
 
                 checkJump();
             }
+
+            if(_view._followShip >= 0) {
+                updateFollow(); //beli
+			}
         }
         else
         {
@@ -134,6 +138,9 @@ namespace space
         // Ista pravila mapiranja koristimo za pritisak i pustanje tipke
         if (!pressed || !flightBlocked())
         {
+            if(pressed && (code == 'w' || code == 'a' || code == 's' || code == 'd')) { //beli
+                _view._followShip = -1;
+            }
             switch (code)
             {
             case 'w':
@@ -401,7 +408,7 @@ namespace space
         _scene.compose(_world, _view, &_blackjack, &_casinoAnim);
         if (!secondary)
         {
-
+            _view._followShip = -1; //beli
             for (const auto& slider : _scene.sliders())                 //dodao vedo
             {
                 if (slider.contains(position))
@@ -469,7 +476,7 @@ namespace space
 
 
         // Ako nije izabrano tijelo trazimo najblizi aktivni brod
-        closest = 17.0;
+        closest = 24.0; 
         for (const auto& ship : _world.ships())
         {
             double range = distance(position, _scene.worldToScreen(ship._position));
@@ -594,6 +601,7 @@ namespace space
             _view._visibility._asteroids = !_view._visibility._asteroids;
             break;
         case Dock:
+			_view._followShip = -1;   //beli
             _world.dockOrLaunch();
             if (_world.isDockedAtCasino())
             {
@@ -755,9 +763,24 @@ namespace space
         case Approach:
             if (_view._selectedBody >= 0)
             {
-                _world.setCourse(_world.bodies()[_view._selectedBody]._position, _view._selectedBody);
+                _view._followShip = -1; //beli
+                _world.setCourse( //beli
+                    _world.bodies()[_view._selectedBody]._position, //beli
+                    _view._selectedBody); //beli
             }
-
+            else if (_view._selectedShip >= 0 && _world.dockedPort() < 0) //beli
+            {
+                for (const auto& ship : _world.ships()) //beli
+                {
+                    if (ship._id == _view._selectedShip && ship._hull > 0.0) //beli
+                    {
+                        _view._followShip = ship._id; //beli
+                        _world.setCourse(ship._position, -1, false); //beli
+                        _world.message("Following " + ship._name + "."); //beli
+                        break;
+                    }
+                }
+            }
             break;
         case Hail:
             _world.hail();
@@ -776,6 +799,7 @@ namespace space
         case Load:
             if (_world.load(_savePath))
             {
+                _view._followShip = -1;
                 _view._camera = _world.player()._position;
                 _view._market = false;
                 _view._casino = false;
@@ -838,6 +862,7 @@ namespace space
             _view._confirmation = selectedAction;
             break;
         case ConfirmTow:
+            _view._followShip = -1; //beli
             _view._confirmation = 0;
             _world.emergencyTow();
             _view._camera = _world.player()._position;
@@ -1020,5 +1045,42 @@ namespace space
 
         _view._selectedBody = _world.bodyForPort(currentPort);
         _view._selectedShip = -1;
+    }
+    void Controller::updateFollow() { //beli
+        const Ship* target = nullptr;
+        for (const auto& ship : _world.ships())
+        {
+            if (ship._id == _view._followShip)
+            {
+                target = &ship;
+                break;
+            }
+        }
+
+        if (!target || target->_hull <= 0.0)
+        {
+            _view._followShip = -1;
+            _world.message("Target lost.");
+            return;
+        }
+
+        if (_world.dockedPort() >= 0 || _world.player()._hull <= 0.0)
+        {
+            _view._followShip = -1;
+            return;
+        }
+
+        if (distance(_world.player()._position, target->_position) <= config::FollowShipRadius)
+        {
+            _world.cancelCourse();
+            _world.message("Arrived near " + target->_name + ".");
+            _view._followShip = -1;
+            return;
+        }
+
+        if (!_world.autopilot() || distance(_world.course(), target->_position) > config::FollowShipDistance)
+        {
+            _world.setCourse(target->_position, -1, false);
+        }
     }
 }

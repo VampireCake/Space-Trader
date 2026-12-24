@@ -189,7 +189,7 @@ public:
     void reset(std::uint32_t seed = 16012026);
     void resetSecond(std::uint32_t seed = 16012026); // reset koristen za mega sisteme
     void step(double delta, const Input& input);
-    void setCourse(Vec2 position, int body = -1);
+    void setCourse(Vec2 position, int body = -1, bool info = true);
     void cancelCourse();
     void dockOrLaunch();
     void hail();
